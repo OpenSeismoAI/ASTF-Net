@@ -1,3 +1,4 @@
+import sys
 from pathlib import Path
 from typing import Any, Dict
 
@@ -11,6 +12,19 @@ from torch.utils.data import DataLoader
 from astfnet.data_io.datamodule import SeismicDataModule
 from astfnet.data_io.dataset import SeismicDatasetHDF5
 from astfnet.models.base import ASTFModule
+
+# On macOS, PyTorch's shared-memory helpers can keep Python's resource
+# tracker pipe open at shutdown (python/cpython#146313). Recheck on upgrades.
+WORKER_COUNTS = [
+    0,
+    pytest.param(
+        1,
+        marks=pytest.mark.skipif(
+            sys.platform == "darwin",
+            reason="PyTorch DataLoader workers can deadlock Python shutdown on macOS",
+        ),
+    ),
+]
 
 
 @pytest.fixture
@@ -66,7 +80,7 @@ def test_seismic_dataset_without_augmentation(dummy_config: Dict[str, Any]) -> N
     assert sample["astf"].shape == torch.Size([100])
 
 
-@pytest.mark.parametrize("num_workers", [0, 1])
+@pytest.mark.parametrize("num_workers", WORKER_COUNTS)
 def test_seismic_datamodule(dummy_config: Dict[str, Any], num_workers: int) -> None:
     dm = SeismicDataModule(
         train_hdf5_file=dummy_config["train_hdf5_file"],
@@ -87,7 +101,7 @@ def test_seismic_datamodule(dummy_config: Dict[str, Any], num_workers: int) -> N
                 assert torch.isfinite(tensor).all()
 
 
-@pytest.mark.parametrize("num_workers", [0, 1])
+@pytest.mark.parametrize("num_workers", WORKER_COUNTS)
 def test_lightning_training_with_hdf5(tmp_path: Path, num_workers: int) -> None:
     h5_path = tmp_path / "training.h5"
     rng = np.random.default_rng(42)
