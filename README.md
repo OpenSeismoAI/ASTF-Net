@@ -102,7 +102,7 @@ Installing the application with uv sync exposes the following CLI entry points:
 ```
 astfnet-train               # train a model
 ```
-The entry points can be called directly. For example:
+Training requires both a YAML configuration file (`--config`) and a data directory (`--data`). Relative paths are resolved from the current working directory.
 ```bash
 astfnet-train --config config/config-simplecnn.yaml --data /path/to/data/
 ```
