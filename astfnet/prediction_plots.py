@@ -10,7 +10,7 @@ import h5py
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
-from matplotlib.colors import LogNorm
+from matplotlib.colors import LinearSegmentedColormap, LogNorm
 from matplotlib.figure import Figure
 from matplotlib.ticker import FormatStrFormatter, MaxNLocator, MultipleLocator
 
@@ -162,13 +162,19 @@ def _percentage(value: float | None) -> str:
     return "N/A" if value is None else f"{100 * value:.1f}%"
 
 
-def _draw_duration(ax: Axes, prepared: dict[str, Any], norm: LogNorm) -> None:
+def _draw_duration(ax: Axes, prepared: dict[str, Any], norm: LogNorm, cmap: LinearSegmentedColormap) -> None:
     summary = prepared["summary"]
     limit = summary["duration_display_limit_seconds"]
     counts = prepared["histogram"].T
-    colors = plt.get_cmap("OrRd")(norm(np.maximum(counts, 1)))
-    colors[..., 3] = np.where(counts > 0, 0.04 + 0.96 * norm(np.maximum(counts, 1)), 0)
-    ax.imshow(colors, extent=(0, limit, 0, limit), origin="lower", aspect="equal", interpolation="nearest")
+    ax.imshow(
+        np.ma.masked_equal(counts, 0),
+        norm=norm,
+        cmap=cmap,
+        extent=(0, limit, 0, limit),
+        origin="lower",
+        aspect="equal",
+        interpolation="nearest",
+    )
     x = np.array([0, limit])
     for error, style in zip((0.1, 0.2, 0.5), ("--", "-.", ":")):
         label = f"±{error:.0%}: {_percentage(summary['duration_relative_error_fractions'][str(error)])}"
@@ -421,7 +427,6 @@ def _draw_five_columns(
             )
 
     t_astf, truth_view, pred_view = _center_waveforms(actual if actual is not None else predicted, predicted, dt)
-    t_astf -= t_astf[0]
     astf_peak = np.maximum(np.abs(truth_view).max(axis=1), np.abs(pred_view).max(axis=1))[:, None]
     astf_peak = np.where(astf_peak > 0, astf_peak, 1)
     target_view, recon_view, egf_view = map(_normalize_display, (target, reconstructed, egf))
@@ -453,7 +458,8 @@ def _draw_five_columns(
             start += len(group)
 
         titles = ("(a) Target waveforms", "(b) CCs", "(c) EGF waveforms", "(d) ASTFs", "(e) Durations")
-        for ax, title, xlabel in zip(axes, titles, ("Time (s)", "Coeff", "Time (s)", "Time (s)", "Time (s)")):
+        labels = ("Time (s)", "Coeff", "Time (s)", "From center (s)", "D80 (s)")
+        for ax, title, xlabel in zip(axes, titles, labels):
             ax.set_title(title, fontsize=19, pad=11)
             ax.set_xlabel(xlabel, fontsize=19, labelpad=5)
             ax.tick_params(length=3, pad=3)
@@ -461,12 +467,9 @@ def _draw_five_columns(
         axes[0].set(ylim=(0.35, len(rows) + 2.65), yticks=np.arange(5, len(rows) + 1, 5) if len(rows) >= 5 else y)
         axes[0].set_ylabel("Index", fontsize=19)
         for ax, t in zip((axes[0], axes[2], axes[3]), (time, time, t_astf)):
-            ax.set_xlim(0, max(dt, float(t[-1])))
-            if t[-1] >= 1:
-                ax.xaxis.set_major_locator(MultipleLocator(0.5))
-            else:
-                ax.xaxis.set_major_locator(MaxNLocator(nbins=4))
-                ax.xaxis.set_major_formatter(FormatStrFormatter("%.3g"))
+            ax.set_xlim(float(t[0]), max(dt, float(t[-1])))
+            ax.xaxis.set_major_locator(MaxNLocator(nbins=4 if ax is axes[3] else 6))
+            ax.xaxis.set_major_formatter(FormatStrFormatter("%.3g"))
         for ax in axes[1:]:
             ax.tick_params(axis="y", left=False)
         finite_cc = cc[np.isfinite(cc)]
@@ -544,6 +547,8 @@ def _plot_three_level_summary(
     prepared = [prepare_duration_values(item, min_duration, limit) for item in metrics]
     summaries = [item["summary"] for item in prepared]
     norm = LogNorm(vmin=1, vmax=max(2, max(item["histogram"].max() for item in prepared)))
+    # Keep even single observations visible against the white background.
+    cmap = LinearSegmentedColormap.from_list("duration_counts", plt.get_cmap("OrRd")(np.linspace(0.35, 1, 256)))
     with plt.rc_context(
         {"font.size": 24, "axes.labelsize": 26, "axes.titlesize": 26, "pdf.fonttype": 42, "ps.fonttype": 42}
     ):
@@ -554,7 +559,7 @@ def _plot_three_level_summary(
             match = re.search(r"(?:level|lvl)[_-]?([123])", path.stem, re.IGNORECASE)
             title = f"Test level {match.group(1)}" if match else path.stem
             axes[0, column].set_title(title, pad=22)
-            _draw_duration(axes[0, column], values, norm)
+            _draw_duration(axes[0, column], values, norm, cmap)
             _draw_cc(axes[1, column], item, values["summary"])
             for row in range(2):
                 axes[row, column].text(
@@ -582,7 +587,7 @@ def _plot_three_level_summary(
         figure.canvas.draw()
         box = axes[0, 2].get_position()
         colorbar_ax = figure.add_axes((box.x1 + 0.006, box.y0, 0.012, box.height))
-        figure.colorbar(plt.cm.ScalarMappable(norm=norm, cmap="OrRd"), cax=colorbar_ax, label="Counts per bin")
+        figure.colorbar(plt.cm.ScalarMappable(norm=norm, cmap=cmap), cax=colorbar_ax, label="Counts per bin")
         _save_figure(figure, output_dir / "duration_cc_combined_2x3", dpi, preview=True)
     (output_dir / "metrics_summary.json").write_text(json.dumps(summaries, indent=2, allow_nan=False) + "\n")
     return summaries

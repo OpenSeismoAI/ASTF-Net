@@ -82,9 +82,7 @@ is required. Replot exported results without loading a model:
 
 ```bash
 uv run --frozen astfnet-plot-predictions \
-  --input outputs/predictions/test_level_1_predictions.h5 \
-          outputs/predictions/test_level_2_predictions.h5 \
-          outputs/predictions/test_level_3_predictions.h5 \
+  --input outputs/predictions/Test_level[123]_*_predictions.h5 \
   --output-dir outputs/figures
 ```
 
@@ -118,7 +116,8 @@ window. For display, those traces are peak scaled, and each ASTF pair shares
 an amplitude scale. Only ASTFs are centered and zero padded for display. An
 ASTF pair shifts together using the midpoint of its joint effective interval,
 defined by each curve's samples at or above 1% of its absolute peak. Reported
-D80 is calculated from the original ASTF. If true ASTFs are missing, the last
+D80 is calculated from the original ASTF. The ASTF time axis shows seconds
+relative to the pair center. If true ASTFs are missing, the last
 two columns show predictions alone.
 
 An optional string `phase` dataset in the paired source file supplies one P/S
