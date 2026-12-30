@@ -26,7 +26,7 @@ def main() -> None:
     parser.add_argument(
         "--config",
         type=str,
-        default="config/config.yaml",
+        required=True,
         help="Path to config YAML file",
     )
     parser.add_argument(
@@ -51,8 +51,10 @@ def main() -> None:
     parser.add_argument("--dataset-revision", default=None, help="Declare the source dataset revision for the manifest")
     args = parser.parse_args()
 
-    # Load config
-    loaded_config = OmegaConf.to_container(OmegaConf.load(args.config), resolve=True)
+    try:
+        loaded_config = OmegaConf.to_container(OmegaConf.load(args.config), resolve=True)
+    except OSError as exc:
+        parser.error(f"cannot read --config {args.config!r}: {exc.strerror}")
     if not isinstance(loaded_config, dict):
         parser.error("Config must be a YAML mapping")
     config = cast(dict[str, Any], loaded_config)

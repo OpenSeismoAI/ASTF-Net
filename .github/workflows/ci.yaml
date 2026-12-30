@@ -1,9 +1,9 @@
 name: CI
 on:
-  # Trigger the workflow on push or pull request,
-  # but only for the main branch
+  # Validate integration and release branches on pushes and pull requests.
   push:
     branches:
+      - dev
       - main
   pull_request:
     branches:
@@ -19,13 +19,13 @@ jobs:
     - name: python-3.12
       uses: actions/setup-python@v5
       with:
-        python-version: "3.12.10"
+        python-version: "3.12"
     - name: install dependencies
       run: |
         uv sync --all-extras
-    - name: linting checks
+    - name: pre-commit checks
       run: |
-        uv run ruff check .
+        uv run pre-commit run --all-files
     - name: unit tests
       run: |
         uv run pytest --cov=astfnet
