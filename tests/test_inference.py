@@ -131,6 +131,21 @@ def test_bad_input_does_not_publish_output(tmp_path: Path, problem: str) -> None
     assert not list(tmp_path.glob(".predictions.h5.*.tmp"))
 
 
+def test_checkpoint_metadata_is_restricted(tmp_path: Path) -> None:
+    checkpoint, _, _, _, config = make_case(tmp_path)
+    payload = torch.load(checkpoint, weights_only=True)
+    config["augmentations"] = [{"AddRandomNoise": {"noise_level": 0.1}}]
+    payload["hyper_parameters"] = dict(OmegaConf.create(config))
+    torch.save(payload, checkpoint)
+    _, resolved = load_inference_model(checkpoint)
+    assert resolved == config
+
+    payload["unrelated_metadata"] = Path("custom")
+    torch.save(payload, checkpoint)
+    with pytest.raises(ValueError, match="Unsupported checkpoint metadata"):
+        load_inference_model(checkpoint)
+
+
 def test_incompatible_checkpoint_is_rejected(tmp_path: Path) -> None:
     checkpoint, config_path, _, _, _ = make_case(tmp_path)
     config = OmegaConf.load(config_path)

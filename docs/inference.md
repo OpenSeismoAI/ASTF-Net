@@ -36,8 +36,10 @@ Native Lightning checkpoints may store flat hyperparameters or a nested
 settings and is recorded in the output. The model name, dimensions and
 normalization must match training; arbitrary legacy architectures or state key
 prefixes are not inferred. Weights are loaded strictly. The known Lightning
-`model.` prefix is removed when loading the backbone. Native checkpoint
-hyperparameter metadata is deserialized along with its weights.
+`model.` prefix is removed when loading the backbone. Loading uses PyTorch's
+restricted weights-only reader with support for the training configuration's
+OmegaConf types. For checkpoints with custom Python objects, export a plain
+backbone state dictionary in the original trusted environment and use `--config`.
 
 The input signed-log transform is shared with `SeismicDatasetHDF5`. When
 `log_normalize_astf` is true, predictions are converted back using

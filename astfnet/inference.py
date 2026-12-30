@@ -3,14 +3,18 @@
 import hashlib
 import json
 import os
+import pickle
 import tempfile
+from collections import defaultdict
 from pathlib import Path
 from typing import Any, cast
 
 import h5py
 import numpy as np
 import torch
-from omegaconf import OmegaConf
+from omegaconf import DictConfig, ListConfig, OmegaConf
+from omegaconf.base import ContainerMetadata, Metadata
+from omegaconf.nodes import AnyNode
 
 from astfnet.data_io.dataset import signed_log_inverse, signed_log_normalize
 from astfnet.models.backbone import build_backbone
@@ -26,7 +30,13 @@ def load_inference_model(
     checkpoint: Path, config_path: Path | None = None, device: str = "cpu"
 ) -> tuple[torch.nn.Module, dict[str, Any]]:
     """Load a Lightning or backbone state_dict with strict architecture matching."""
-    payload = torch.load(checkpoint, map_location="cpu", weights_only=False)
+    # Native Lightning checkpoints retain OmegaConf nodes in their hyperparameters.
+    config_types = [DictConfig, ListConfig, AnyNode, ContainerMetadata, Metadata, Any, defaultdict, dict, list, int]
+    try:
+        with torch.serialization.safe_globals(config_types):
+            payload = torch.load(checkpoint, map_location="cpu", weights_only=True)
+    except pickle.UnpicklingError as error:
+        raise ValueError("Unsupported checkpoint metadata. Export a plain state_dict and supply --config.") from error
     if not isinstance(payload, dict):
         raise ValueError("Checkpoint must contain a state_dict mapping")
     parameters = payload.get("hyper_parameters", {})
@@ -72,7 +82,11 @@ def inspect_input(path: Path, dt: float | None = None) -> dict[str, Any]:
         if len(shape) != 2 or not all(shape) or stream["egfs"].shape != shape:
             raise ValueError(f"{path}: target_waveforms and egfs must have the same nonempty (N, T) shape")
         labels = "astfs" in stream
-        if labels and (len(stream["astfs"].shape) != 2 or stream["astfs"].shape[0] != shape[0]):
+        if labels and (
+            not isinstance(stream["astfs"], h5py.Dataset)
+            or len(stream["astfs"].shape) != 2
+            or stream["astfs"].shape[0] != shape[0]
+        ):
             raise ValueError(f"{path}: astfs must have shape (N, output_length)")
         for key in ("target_waveforms", "egfs", *(["astfs"] if labels else [])):
             if stream[key].dtype.kind not in "fiu":
