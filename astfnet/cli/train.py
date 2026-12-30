@@ -25,7 +25,7 @@ def main() -> None:
     parser.add_argument(
         "--config",
         type=str,
-        default="config/config.yaml",
+        required=True,
         help="Path to config YAML file",
     )
     parser.add_argument(
@@ -42,8 +42,10 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    # Load config
-    config: Dict = dict(OmegaConf.load(args.config))
+    try:
+        config: Dict = dict(OmegaConf.load(args.config))
+    except OSError as exc:
+        parser.error(f"cannot read --config {args.config!r}: {exc.strerror}")
 
     # Resolve canonical data file paths from --data CLI argument
     data_path = args.data

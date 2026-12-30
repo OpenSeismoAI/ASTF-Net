@@ -38,7 +38,7 @@ This information will appear in your commits.
 Clone the repository to your computer:
 
 ```bash
-git clone git@github.com:pangruncheng/ASTF-Net.git
+git clone https://github.com/OpenSeismoAI/ASTF-Net.git
 cd ASTF-Net
 ```
 
@@ -51,7 +51,16 @@ git checkout dev
 git pull origin dev
 ```
 
-If this repository uses `main` instead of `dev`, replace `dev` with `main`.
+`dev` is the integration branch; `main` is the stable release branch.
+Create feature and fix branches from the latest `dev`, then open a Pull Request
+targeting `dev`. After review and successful CI checks, maintainers merge the
+change into `dev`. Validated changes are promoted from `dev` to `main` through
+a separate Pull Request.
+
+CI runs on pushes to `dev` and `main`, and on Pull Requests targeting either
+branch. Maintainers should configure branch protection for both branches to
+require Pull Request review and the CI `build` check before merging. Branch
+protection is a GitHub repository setting and is not enabled by this workflow.
 
 ### 2.4 Install the development environment
 
@@ -71,7 +80,7 @@ source .venv/bin/activate
 Install the package with development dependencies:
 
 ```bash
-uv sync --extra dev
+uv sync --frozen --extra dev
 ```
 
 This installs `astfnet` in editable mode, so local source code changes take effect without reinstalling the package. The development dependencies include tools such as `pre-commit`, `pytest`, `pytest-cov`, `ruff`, and `ty`.
@@ -166,7 +175,7 @@ final version
 git push origin feature/your-feature-name
 ```
 
-Then open a Pull Request on GitHub.
+Then open a Pull Request on GitHub with `dev` as the base branch.
 
 ---
 
@@ -227,11 +236,13 @@ Some hooks modify files automatically. If that happens, review the changes, add 
 
 ### 5.2 Install pre-commit
 
-If you installed the development environment with `uv sync --extra dev`, `pre-commit` and `ruff` are already available in your virtual environment. Otherwise, install `pre-commit` manually:
+If you installed the development environment with `uv sync --frozen --extra dev`, `pre-commit` and `ruff` are already available in your virtual environment. Otherwise, install the existing development dependencies from the repository root:
 
 ```bash
-uv add pre-commit
+uv sync --frozen --extra dev
 ```
+
+This uses the committed lockfile without changing `pyproject.toml` or `uv.lock`.
 
 Then install the hooks:
 
