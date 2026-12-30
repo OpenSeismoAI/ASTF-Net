@@ -44,7 +44,7 @@ and per ASTF. Matching row indices identify one training or test example.
 
 Point the first line at your data directory. The example copies eight rows
 from each file into a new temporary directory. It uses a batch size of four,
-one data loader worker, and the shipped configuration's input normalization.
+loads data in the training process, and keeps the shipped input normalization.
 
 ```bash
 HIASTF_ROOT=/path/to/HiASTF
@@ -76,12 +76,13 @@ config.update({
     "gpus": 1,
     "max_epochs": 1,
     "batch_size": 4,
-    "num_workers": 1,
+    "num_workers": 0,
     "augmentations": [],
     "max_augmentations": 0,
     "tb_output_dir": str(demo / "runs"),
     "tb_exp_name": "quickstart",
 })
+config.callbacks.model_checkpoint.filename = "best-{epoch:02d}"
 OmegaConf.save(config, demo / "cpu.yaml")
 PY
 
