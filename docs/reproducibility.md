@@ -46,16 +46,12 @@ Declare the dataset's source revision using `--dataset-revision REVISION` or
 of the checksums computed from the actual local files. An unspecified revision
 is null; local files are never silently labeled as a particular Hub snapshot.
 
-For example, when using the documented pinned HiASTF download:
+For a seeded training run with the SimpleCNN configuration:
 
 ```bash
 uv run --frozen astfnet-train --config config/config-simplecnn.yaml \
-  --data /path/to/data --seed 42 --deterministic \
-  --dataset-revision 90da8636f2a1de949b7c42eb6f8654be3ee0c538
+  --data /path/to/data --seed 42 --deterministic
 ```
-
-The nested Hub layout requires the dataset-path correction tracked in issue #20.
-This reproducibility change does not change dataset selection or normalization.
 
 The manifest is updated atomically with final fit metrics, best/last checkpoint
 paths and hashes, and each named test-set metric. Testing retains the existing
@@ -66,7 +62,8 @@ may belong to an earlier epoch.
 Status progresses through `fit_started`, `fit_completed`, and `completed`.
 With `--skip-test`, fit completion is run completion. Exceptions observed by
 Lightning after the initial manifest are marked `failed` with their exception
-type. An externally killed process can retain an unfinished status; failures
+type. A nonfinite fit or test metric raises `FloatingPointError` and marks the
+run failed. An externally killed process can retain an unfinished status. Failures
 before the initial provenance write may have no manifest.
 
 ## Output locations
@@ -94,6 +91,10 @@ This is an **engineering reference on generated data**, not a HiASTF or paper
 accuracy result. It exercises the actual SimpleCNN, dropout, random noise
 augmentation, shuffled loading with one worker, Adam, checkpointing, validation
 and all three test-set paths. No large download or GPU is needed.
+
+On macOS, set `num_workers: 0` in a copy of the smoke configuration and pass
+that copy to both runs. This avoids a PyTorch worker shutdown hang and matches
+the macOS integration tests. The Linux reference uses one worker.
 
 From the repository root:
 

@@ -105,13 +105,6 @@ Training requires both a YAML configuration file (`--config`) and a data directo
 astfnet-train --config config/config-simplecnn.yaml --data /path/to/data/
 ```
 
-More information on the usage and the options available for these entry points can be obtained by calling the --help option. For example:
-```bash
-astfnet-train --help
-```
-
-### Reproducible training
-
 Training defaults to seed 42, deterministic algorithms and disabled cuDNN
 benchmarking. Set `seed`, `deterministic` and `benchmark` in the YAML config,
 or override the seed and deterministic mode with `--seed` and
@@ -121,3 +114,8 @@ Each run records resolved settings, source and environment information, actual
 dataset SHA-256 checksums, metrics and checkpoint paths beside its TensorBoard
 logs. See [Reproducibility](docs/reproducibility.md) for the CPU reference command,
 measured smoke-test metrics, output locations and determinism limits.
+
+More information on the usage and the options available for these entry points can be obtained by calling the --help option. For example:
+```bash
+astfnet-train --help
+```

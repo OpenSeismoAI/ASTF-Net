@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import math
 import os
 import platform
 import shutil
@@ -42,7 +43,11 @@ def file_record(path: Path) -> dict[str, Any]:
 
 def _metrics(trainer: pl.Trainer) -> dict[str, float]:
     """Convert scalar Lightning metrics to portable JSON numbers."""
-    return {key: float(value.detach().cpu()) for key, value in trainer.callback_metrics.items()}
+    metrics = {key: float(value.detach().cpu()) for key, value in trainer.callback_metrics.items()}
+    for name, value in metrics.items():
+        if not math.isfinite(value):
+            raise FloatingPointError(f"Nonfinite training or test metric {name}: {value}")
+    return metrics
 
 
 class RunManifest(pl.Callback):
@@ -64,9 +69,11 @@ class RunManifest(pl.Callback):
 
     def on_fit_start(self, trainer: pl.Trainer, pl_module: pl.LightningModule) -> None:
         """Capture the source, environment, hardware and actual input checksums."""
+        # Lightning broadcasts log_dir, so all ranks must participate.
+        log_dir = trainer.log_dir
         if not trainer.is_global_zero:
             return
-        run_dir = Path(str(trainer.log_dir)).resolve()
+        run_dir = Path(str(log_dir)).resolve()
         run_dir.mkdir(parents=True, exist_ok=True)
         self.path = run_dir / "manifest.json"
         source_root = Path(__file__).resolve().parents[1]

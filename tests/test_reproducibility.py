@@ -5,14 +5,15 @@ import random
 import subprocess
 import sys
 from pathlib import Path
+from unittest.mock import Mock, PropertyMock
 
 import numpy as np
 import pytest
 import torch
-from omegaconf import OmegaConf
+from omegaconf import DictConfig, OmegaConf
 
 from astfnet.constants import resolve_data_paths
-from astfnet.reproducibility import configure_reproducibility, file_record
+from astfnet.reproducibility import RunManifest, configure_reproducibility, file_record
 from examples.prepare_repro_smoke import prepare_data
 
 REPO = Path(__file__).resolve().parents[1]
@@ -52,6 +53,35 @@ def test_file_checksum(tmp_path: Path) -> None:
     assert file_record(path)["sha256"] != before["sha256"]
 
 
+def test_nonzero_rank_participates_in_log_dir_broadcast(tmp_path: Path) -> None:
+    trainer = Mock(is_global_zero=False)
+    log_dir = PropertyMock(return_value=str(tmp_path))
+    type(trainer).log_dir = log_dir
+    RunManifest({}, {}, True).on_fit_start(trainer, Mock())
+    log_dir.assert_called_once_with()
+    assert not list(tmp_path.iterdir())
+
+
+def test_nonfinite_loss_leaves_a_readable_failure_record(tmp_path: Path) -> None:
+    trainer = Mock(is_global_zero=True, callback_metrics={"val/loss_epoch": torch.tensor(float("nan"))})
+    manifest = RunManifest({}, {}, True)
+    manifest.path = tmp_path / "manifest.json"
+    manifest.record = {"status": "fit_started"}
+    with pytest.raises(FloatingPointError, match="val/loss_epoch") as error:
+        manifest.on_fit_end(trainer, Mock())
+    manifest.on_exception(trainer, Mock(), error.value)
+    assert json.loads(manifest.path.read_text()) == {"status": "failed", "exception": "FloatingPointError"}
+
+
+def smoke_config() -> DictConfig:
+    config = OmegaConf.load(REPO / "config/config-repro-smoke.yaml")
+    assert isinstance(config, DictConfig)
+    if sys.platform == "darwin":
+        # macOS workers can hang during interpreter shutdown after training finishes.
+        config.num_workers = 0
+    return config
+
+
 def test_seeded_cpu_cli_runs(tmp_path: Path) -> None:
     data_dir = tmp_path / "data"
     prepare_data(data_dir)
@@ -60,7 +90,7 @@ def test_seeded_cpu_cli_runs(tmp_path: Path) -> None:
     records = []
     weights = []
     for run in range(2):
-        config = OmegaConf.load(REPO / "config/config-repro-smoke.yaml")
+        config = smoke_config()
         config.tb_output_dir = str(tmp_path / f"run-{run}")
         # Exercise CLI overrides as well as config defaults in real subprocesses.
         config.seed = 999
@@ -127,7 +157,7 @@ def test_manifest_skip_and_failure(tmp_path: Path, fail_training: bool) -> None:
     prepare_data(data_dir)
     for path in resolve_data_paths(str(data_dir))["test_hdf5_files"]:
         Path(path).unlink()
-    config = OmegaConf.load(REPO / "config/config-repro-smoke.yaml")
+    config = smoke_config()
     config.tb_output_dir = str(tmp_path / "run")
     if fail_training:
         config.callbacks.early_stopping.monitor = "missing_metric"
