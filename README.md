@@ -1,6 +1,8 @@
 # ASTF-Net
 
-ASTF-Net estimates an apparent source time function (ASTF) from a target seismic waveform and its paired empirical Green’s function (EGF). You can train a model on HiASTF or use a pretrained checkpoint to predict ASTFs from your own waveform pairs.
+ASTF-Net is an **open-source deep learning framework** for apparent source time function (ASTF) inversion. It estimates an ASTF from a target seismic waveform and its paired empirical Green’s function (EGF).
+
+You can train a model on HiASTF or use a pretrained checkpoint to predict ASTFs from your own waveform pairs.
 
 ## Table of contents
 
