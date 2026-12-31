@@ -171,8 +171,6 @@ predicted_astfs = model.predict(target_waveform, egf)
 
 </details>
 
-The [inference notebook](notebooks/inference_examples.ipynb) demonstrates random inputs and all three mini HiASTF test levels. Update the checkpoint and data paths in the notebook to match your files.
-
 ## Prediction visualizations
 
 Both plotting functions accept PyTorch tensors or NumPy arrays and return Matplotlib figures. Set `dt` to the interval between samples in seconds. The example assumes a sampling rate of 100 Hz.
