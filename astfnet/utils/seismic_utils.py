@@ -1,4 +1,4 @@
-"""Seismic utility functions for ASTF-net."""
+"""Seismic utility functions for ASTF-Net."""
 
 from pathlib import Path
 from typing import Any, List, Tuple, Union

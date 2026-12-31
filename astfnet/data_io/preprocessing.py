@@ -1,4 +1,4 @@
-"""Data preprocessing utilities for ASTF-net."""
+"""Data preprocessing utilities for ASTF-Net."""
 
 import os
 from typing import List, Tuple

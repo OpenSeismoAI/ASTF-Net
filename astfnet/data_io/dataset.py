@@ -1,4 +1,4 @@
-"""Dataset classes for ASTF-net."""
+"""Dataset classes for ASTF-Net."""
 
 from typing import Any, Dict, Optional
 

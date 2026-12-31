@@ -1,4 +1,4 @@
-# Exp folder
+# Local experiment output
 .sdev/
 
 # Byte-compiled / optimized / DLL files
@@ -182,4 +182,3 @@ data/
 datasets/
 results/
 outputs/
-/group/prc/ASTF-net/output

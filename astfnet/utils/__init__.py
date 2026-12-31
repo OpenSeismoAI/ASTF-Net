@@ -1,4 +1,4 @@
-"""Utility functions for ASTF-net."""
+"""Utility functions for ASTF-Net."""
 
 from .file_utils import extract_and_copy_files
 from .prediction_metrics import (

@@ -1,4 +1,5 @@
-# ===================== plot.py =====================
+"""Compute ASTF durations and plot waveform comparisons."""
+
 from typing import List, Tuple, Union
 
 import matplotlib.pyplot as plt
@@ -111,7 +112,7 @@ def visualize_predictions_single_model(
         test_name: Name of test for plot title
         file_name: Output file name for saving plot
     """
-    # Convert to numpy format
+    # Convert to NumPy arrays.
     if isinstance(predicted_model, list):
         predicted_model = [p.detach().cpu().numpy() if isinstance(p, torch.Tensor) else p for p in predicted_model]
         predicted_batch = predicted_model[batch_index]

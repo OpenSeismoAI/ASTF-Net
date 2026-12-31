@@ -36,7 +36,7 @@ class OptimizerFactory:
         name: Key in :data:`OPTIMIZER_REGISTRY`.
         lr: Base learning rate.
         kwargs: Extra keyword arguments forwarded verbatim to the optimizer
-            constructor (e.g. ``weight_decay``, ``betas``, ``momentum``).
+            constructor (e.g. ``weight_decay``, ``betas``).
     """
 
     name: str = "Adam"
@@ -49,10 +49,6 @@ class OptimizerFactory:
             raise ValueError(f"Unknown optimizer {self.name!r}. Supported: {list(OPTIMIZER_REGISTRY)}.")
         if self.lr <= 0:
             raise ValueError(f"lr must be positive, got {self.lr!r}.")
-
-    # ------------------------------------------------------------------
-    # Factory
-    # ------------------------------------------------------------------
 
     def build(self, params: Iterable) -> torch.optim.Optimizer:
         """Instantiate the optimizer for *params*.
@@ -67,10 +63,6 @@ class OptimizerFactory:
             ValueError: If :attr:`name` is not in :data:`OPTIMIZER_REGISTRY`.
         """
         return OPTIMIZER_REGISTRY[self.name](params, lr=self.lr, **self.kwargs)
-
-    # ------------------------------------------------------------------
-    # YAML bridge
-    # ------------------------------------------------------------------
 
     @classmethod
     def from_config(cls, config: Union[DictConfig, Dict[str, Any]]) -> "OptimizerFactory":
@@ -87,7 +79,6 @@ class OptimizerFactory:
         """
         if not isinstance(config, DictConfig):
             config = OmegaConf.create(config)
-        # top-level ``lr`` is the backward-compat fallback when optimizer.lr is absent
         fallback_lr = float(OmegaConf.select(config, "lr", default=1e-3))
         args = build_from_config(
             config,

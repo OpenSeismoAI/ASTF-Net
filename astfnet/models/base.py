@@ -1,4 +1,4 @@
-"""Unified PyTorch Lightning module for all ASTF-net backbones."""
+"""Unified PyTorch Lightning module for all ASTF-Net backbones."""
 
 from __future__ import annotations
 
@@ -22,15 +22,10 @@ class ASTFModule(pl.LightningModule):
     """Backbone-agnostic Lightning module for ASTF regression.
 
     Args:
-        config: Top-level configuration dictionary.  ``model_name`` selects
-            the backbone; ``loss`` selects the loss function.  Optimizer and
-            scheduler settings are read from the ``optimizer`` and
-            ``callbacks.lr_scheduler`` sub-dicts respectively (see
-            :class:`~astfnet.models.optimizer.OptimizerFactory` and
-            :class:`~astfnet.models.scheduler.SchedulerFactory`).
-        optimizer_factory: Pre-built optimizer factory.
-            :meth:`~astfnet.models.optimizer.OptimizerFactory.from_config`.
-        scheduler_factory: Pre-built scheduler factory.
+        config: Training configuration. ``model_name`` selects the backbone
+            and ``loss`` selects the loss function.
+        optimizer_factory: Optimizer factory. Defaults to ``OptimizerFactory()``.
+        scheduler_factory: Optional learning rate scheduler factory.
     """
 
     def __init__(
@@ -130,17 +125,9 @@ class ASTFModule(pl.LightningModule):
         finally:
             self.train(was_training)
 
-    # ------------------------------------------------------------------
-    # Forward
-    # ------------------------------------------------------------------
-
     def forward(self, target_waveform: torch.Tensor, egf: torch.Tensor) -> torch.Tensor:
         """Run the backbone forward pass."""
         return self.model(target_waveform, egf)
-
-    # ------------------------------------------------------------------
-    # Training
-    # ------------------------------------------------------------------
 
     def training_step(self, batch: Dict[str, torch.Tensor], batch_idx: int) -> torch.Tensor:
         """Compute and log training loss."""
@@ -148,10 +135,6 @@ class ASTFModule(pl.LightningModule):
         loss = self.loss_fn(y_hat, batch["astf"])
         self.log("train/loss", loss, on_step=True, on_epoch=True, prog_bar=True)
         return loss
-
-    # ------------------------------------------------------------------
-    # Validation
-    # ------------------------------------------------------------------
 
     def on_validation_start(self) -> None:
         """Reset validation loss buffer."""
@@ -169,10 +152,6 @@ class ASTFModule(pl.LightningModule):
         avg_loss = torch.stack(self._val_losses).mean()
         self.log("val/loss_epoch", avg_loss, prog_bar=True)
         self._val_losses.clear()
-
-    # ------------------------------------------------------------------
-    # Testing
-    # ------------------------------------------------------------------
 
     def set_test_prefix(self, prefix: str) -> None:
         """Set a prefix for test metric keys (e.g. ``"test_level1"``).
@@ -204,18 +183,11 @@ class ASTFModule(pl.LightningModule):
         self.test_preds = torch.cat(self.test_preds, dim=0)
         self.test_trues = torch.cat(self.test_trues, dim=0)
 
-    # ------------------------------------------------------------------
-    # Optimizer
-    # ------------------------------------------------------------------
-
     def configure_optimizers(self) -> Dict[str, Any]:
-        """Build optimizer + optional LR scheduler from the stored factories.
+        """Build the optimizer and optional learning rate scheduler.
 
-        Both factories are constructed from the config dict passed to
-        :meth:`__init__` unless explicit factory objects were supplied.
-        Supported optimizers and schedulers are listed in
-        :data:`~astfnet.models.optimizer.OPTIMIZER_REGISTRY` and
-        :data:`~astfnet.models.scheduler.SCHEDULER_REGISTRY` respectively.
+        The training CLI builds the factories from the ``optimizer`` and
+        ``lr_scheduler`` sections of the YAML configuration.
         """
         optimizer = self._optimizer_factory.build(self.parameters())
 

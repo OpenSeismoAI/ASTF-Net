@@ -2,7 +2,7 @@
 
 ASTF-Net is an open-source deep learning framework for apparent source time function (ASTF) inversion. It estimates an ASTF from a target seismic waveform and its paired empirical Green’s function (EGF).
 
-You can train a model on HiASTF or use a pretrained checkpoint to predict ASTFs from your own waveform pairs.
+Train a model on HiASTF or use a pretrained checkpoint to predict ASTFs from your own waveform pairs.
 
 ## Table of contents
 
@@ -13,8 +13,8 @@ You can train a model on HiASTF or use a pretrained checkpoint to predict ASTFs 
 5. [Prediction visualizations](#prediction-visualizations)
 6. [Evaluation metrics](#evaluation-metrics)
 7. [Development and testing](#development-and-testing)
-
-**Already have a checkpoint and paired waveforms?** After [installation](#installation), go straight to [inference](#inference-with-a-pretrained-model). You can skip the HiASTF download and training.
+8. [Citation](#citation)
+9. [License](#license)
 
 ![ASTF-Net overview](https://github.com/user-attachments/assets/c7c4a6e9-006a-447b-b697-31ed34e42424)
 
@@ -37,19 +37,19 @@ uv --version
 
 ### Install ASTF-Net
 
-Clone the repository and enter the project directory. The example uses the `dev` branch. If you are following this README on a feature branch, use that branch name in the clone command.
+Clone the repository and install ASTF-Net. uv creates a virtual environment in `.venv` and downloads Python 3.12.10 if needed.
 
 ```bash
-git clone --branch dev https://github.com/OpenSeismoAI/ASTF-Net.git
+git clone https://github.com/OpenSeismoAI/ASTF-Net.git
 cd ASTF-Net
 uv sync --locked --python 3.12.10
 source .venv/bin/activate
 astfnet-train --help
 ```
 
-The project requires **Python 3.12.10**. The `uv sync` command downloads that version if needed, creates `.venv`, and installs ASTF-Net and its dependencies. The last command should list the `--config`, `--data`, and `--skip-test` options.
+The last command should display the training options. Run the remaining commands from the repository root. In a new terminal, run `source .venv/bin/activate` again.
 
-Run the remaining commands from the repository root. In a new terminal, run `source .venv/bin/activate` again.
+> Already have a checkpoint, its training YAML, and paired waveforms? Go straight to [inference](#inference-with-a-pretrained-model). You can skip the dataset download and training.
 
 ## Dataset setup
 
@@ -64,7 +64,10 @@ uvx --from huggingface_hub hf download pangruncheng/HiASTF \
   --local-dir data/HiASTF
 ```
 
-Use the download directory itself as `--data`. For example, `--data data/HiASTF` points to the root of this tree.
+Pass the download directory to the training command as `--data data/HiASTF`. The default layout works without moving files.
+
+<details>
+<summary>Expected HiASTF directory structure</summary>
 
 ```text
 data/HiASTF/
@@ -80,9 +83,11 @@ data/HiASTF/
     └── Test_level3_new_3_pairs_Samezero256_normalize_vr_1.h5
 ```
 
+</details>
+
 ### Choose a training variant or custom layout
 
-The default `min0` configuration works directly with the downloaded files. To use the duration-balanced `min100` variant, set `TRAIN_VARIANT = "min100"` in [`astfnet/constants.py`](astfnet/constants.py). Both variants use the same three test sets.
+Training uses `min0` by default. To use the duration-balanced `min100` variant, set `TRAIN_VARIANT = "min100"` in [`astfnet/constants.py`](astfnet/constants.py). Both variants share the same three test sets.
 
 For a **custom dataset layout**, edit the following constants in the same file. The editable installation picks up your changes the next time you run training.
 
@@ -106,19 +111,19 @@ batch_size: 128
 max_epochs: 1
 ```
 
-For CPU training, `gpus: 1` tells Lightning to use one CPU device. Start training with the configuration and the dataset root.
+For CPU training, `gpus: 1` tells Lightning to use one CPU device. Run the following command for SimpleCNN. For the CNN-Transformer, substitute `config/config-transformer.yaml`.
 
 ```bash
 astfnet-train --config config/config-simplecnn.yaml --data data/HiASTF
 ```
 
-Training evaluates all three test levels by default. Add `--skip-test` to skip the test step.
+Training ends with evaluation on all three test levels. Add `--skip-test` to skip evaluation.
 
-Each run saves the resolved `config.yaml` next to the `checkpoints/` directory. For SimpleCNN, look under `.sdev/output/cnn_dev/version_*/`. Use this YAML and a checkpoint from the same run for inference.
+Each run saves its resolved `config.yaml` and a `checkpoints/` directory. For SimpleCNN, look under `.sdev/output/cnn_dev/version_*/`. Pair the YAML with `best-epoch=*.ckpt` for the lowest validation loss or `last.ckpt` for the final epoch of that run.
 
 ## Inference with a pretrained model
 
-Run the Python examples in order in one session. Start `python` in the activated environment or select that environment as your notebook kernel.
+Run the Python examples in one session. Start `python` in the activated environment or select that environment as your notebook kernel.
 
 ### Load the model
 
@@ -136,7 +141,7 @@ model = ASTFModule.from_pretrained(
 
 ### Predict ASTFs
 
-Replace each `...` with a PyTorch tensor. Pair the waveforms by row and keep the batch dimension even for one example. A single HiASTF pair has shape `(1, 256)` for each input.
+Replace each `...` with a PyTorch tensor before log normalization. Pair the waveforms by row and keep the batch dimension even for one example. A single HiASTF pair has shape `(1, 256)` for each input.
 
 ```python
 target_waveform = ...  # (batch_size, num_samples)
@@ -146,7 +151,7 @@ predicted_astfs = model.predict(target_waveform, egf)
 print(predicted_astfs.shape)  # (batch_size, output_length)
 ```
 
-Pass the inputs before log normalization. `predict()` moves them to the model’s device, applies the configured transforms, and returns one ASTF per pair in physical units. Both example configurations use `output_length=256`.
+`predict()` moves the inputs to the model’s device, applies the configured transforms, and returns one ASTF per pair in physical units. Both example configurations use `output_length=256`.
 
 <details>
 <summary>Try a batch from the downloaded HiASTF dataset</summary>
@@ -184,7 +189,11 @@ waveforms = plot_waveforms(target_waveform, egf, predicted_astfs, dt=dt, example
 plt.show()
 ```
 
-The waveform figure compares the target with its reconstruction and shows their correlation, the EGF, the predicted ASTF, and its duration. Pass `actual=actual_astfs` to overlay ground truth or `phase=phase_labels` to group examples by P and S phase.
+Each row shows a target waveform and its reconstruction, their correlation, the EGF, the predicted ASTF, and its duration. Pass `phase=phase_labels` with one `"P"` or `"S"` label per pair to group rows by phase.
+
+Pass `actual=actual_astfs` to overlay ground truth. The example below shows six level 1 pairs from a small HiASTF subset using a SimpleCNN checkpoint.
+
+![Six waveform pairs with reconstructed targets, correlations, EGFs, and comparisons of predicted and true ASTFs and durations](docs/images/prediction-example.png)
 
 To compare durations and correlations across a batch, use `actual_astfs` from the HiASTF example or supply your own labels in the same shape, row order, and physical units as `predicted_astfs`.
 
@@ -198,16 +207,22 @@ To display multiple test levels side by side, pass a list of prediction batches 
 
 ## Evaluation metrics
 
-Use `astfnet.utils` to compute metrics directly. D80 measures the time to reach 80% of the cumulative absolute ASTF area. `astf_cc` compares predicted and true ASTFs. `reconstruction_cc` compares the reconstructed and recorded target waveforms.
+You can measure duration and reconstruction quality without ground-truth ASTFs. D80 is the time to reach 80% of the cumulative absolute ASTF area. `reconstruction_cc` is the Pearson correlation between each reconstructed and recorded target waveform.
 
 ```python
 from astfnet.utils import duration_at_cumulative_area, duration_errors, reconstruct_waveforms, waveform_cc
 
+dt = 0.01  # Seconds per sample at 100 Hz
 predicted_d80 = duration_at_cumulative_area(predicted_astfs, dt)
+reconstructed, reconstruction_cc, shifts = reconstruct_waveforms(target_waveform, egf, predicted_astfs, dt)
+```
+
+If you have `actual_astfs`, compare durations and compute the correlation between each predicted and true ASTF.
+
+```python
 actual_d80 = duration_at_cumulative_area(actual_astfs, dt)
 relative_errors, fit_r2 = duration_errors(actual_d80, predicted_d80)
 astf_cc = waveform_cc(actual_astfs, predicted_astfs)
-reconstructed, reconstruction_cc, shifts = reconstruct_waveforms(target_waveform, egf, predicted_astfs, dt)
 ```
 
 ## Development and testing
@@ -221,3 +236,11 @@ pytest tests/
 ```
 
 See the [contributing guide](CONTRIBUTING.md) for the development workflow.
+
+## Citation
+
+If you use ASTF-Net in your research, please cite the software using the author and project details in [CITATION.cff](CITATION.cff).
+
+## License
+
+ASTF-Net is available under the [Apache License 2.0](LICENSE).
