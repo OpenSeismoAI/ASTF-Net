@@ -96,7 +96,7 @@ class ASTFModule(pl.LightningModule):
 
     @torch.inference_mode()
     def predict(self, target_waveform: torch.Tensor, egf: torch.Tensor) -> torch.Tensor:
-        """Predict physical ASTFs from raw paired (batch, time) tensors.
+        """Predict ASTFs in physical units from raw target and EGF waveforms.
 
         Inputs are moved to the model's device and dtype. Normalization follows
         the training config. Dropout is disabled for this call, and the previous
@@ -104,11 +104,11 @@ class ASTFModule(pl.LightningModule):
 
         Args:
             target_waveform: Raw target waveforms of shape ``(batch_size, time)``.
-            egf: Raw empirical Green's functions of the same shape, paired by row.
+            egf: Raw empirical Green's functions in the same shape and row order as the targets.
 
         Returns:
             Predicted ASTFs in physical units with shape ``(batch_size, output_length)``,
-            on the model's device and in the same order as the input pairs.
+            on the model's device and in the same row order as the inputs.
         """
         was_training = self.training
         self.eval()

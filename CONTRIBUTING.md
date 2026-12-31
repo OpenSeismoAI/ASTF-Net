@@ -59,7 +59,7 @@ for paths. Ruff settings live in [pyproject.toml](pyproject.toml).
 | Area | Where to start |
 | --- | --- |
 | Training arguments and run outputs | [Training CLI](astfnet/cli/train.py) and [sample configurations](config/) |
-| Waveform pairs and augmentation | [Data loading](astfnet/data_io/dataset.py) and [augmentation](astfnet/data_io/augmentation.py) |
+| Waveform data and augmentation | [Data loading](astfnet/data_io/dataset.py) and [augmentation](astfnet/data_io/augmentation.py) |
 | Model training and prediction | [ASTFModule](astfnet/models/base.py) |
 | Evaluation and figures | [Prediction metrics](astfnet/utils/prediction_metrics.py) and [plots](astfnet/prediction_plots.py) |
 
@@ -71,22 +71,23 @@ backbone with `@register_backbone` and import its module in
 as `model_name` in the YAML configuration.
 
 Document the method, any relevant paper, and the expected input and output
-shapes. Test initialization, a forward pass on paired target and EGF waveforms,
+shapes. Test initialization, a forward pass on target and EGF waveforms,
 and a training step on a small batch. See [the model tests](tests/test_models.py).
 
 ### Adding a dataset
 
 Document the source, license, directory layout, sampling rate, and any
-preprocessing. The [HiASTF loader](astfnet/data_io/dataset.py) pairs
-`target_waveforms`, `egfs`, and `astfs` by row. Explain how your dataset
-preserves that pairing and how to select it. Include a small synthetic
-fixture like the examples in [the data tests](tests/test_data.py).
+preprocessing. The [HiASTF loader](astfnet/data_io/dataset.py) reads each
+waveform triplet from the same row in `target_waveforms`, `egfs`, and `astfs`.
+Explain how your dataset keeps the inputs and labels aligned and how to
+select it. Include a small synthetic fixture like the examples in
+[the data tests](tests/test_data.py).
 
 ## Test your changes
 
 Add a focused test for each new behavior or bug fix. Seed random inputs when
 the expected result depends on them. Include relevant edge cases, such as a
-single waveform pair or a zero-amplitude trace.
+single example or a zero-amplitude trace.
 
 While developing, run a single test or the relevant test file.
 

@@ -1,8 +1,8 @@
 # ASTF-Net
 
-ASTF-Net is an open-source deep learning framework for apparent source time function (ASTF) inversion. It estimates an ASTF from a target seismic waveform and its paired empirical Green’s function (EGF).
+ASTF-Net is an open-source deep learning framework for apparent source time function (ASTF) inversion. It estimates an ASTF from a target seismic waveform and the corresponding empirical Green’s function (EGF).
 
-Train a model on HiASTF or use a pretrained checkpoint to predict ASTFs from your own waveform pairs.
+Train a model on HiASTF or use a pretrained checkpoint to predict ASTFs from your own waveform data.
 
 ## Table of contents
 
@@ -49,9 +49,11 @@ astfnet-train --help
 
 The last command should display the training options. Run the remaining commands from the repository root. In a new terminal, run `source .venv/bin/activate` again.
 
-> Already have a checkpoint, its training YAML, and paired waveforms? Go straight to [inference](#inference-with-a-pretrained-model). You can skip the dataset download and training.
+> Already have a checkpoint and its training YAML? Go straight to [inference](#inference-with-a-pretrained-model) with your own target and EGF waveforms.
 
 ## Dataset setup
+
+Each HiASTF training example is a waveform triplet consisting of a target waveform, an EGF, and a ground-truth ASTF. The model takes the target and EGF as inputs and learns to predict the ASTF.
 
 ### Download HiASTF
 
@@ -97,7 +99,7 @@ For a **custom dataset layout**, edit the following constants in the same file. 
 | Training and validation filenames under `TRAIN_SUBDIR` | `TRAIN_FILENAME`, `VAL_FILENAME` |
 | Test filenames under `TEST_SUBDIR` | `TEST_FILENAMES` |
 
-Each HDF5 file must contain `target_waveforms`, `egfs`, and `astfs`. Keep the target, EGF, and ground-truth ASTF for each example in the same row.
+Each HDF5 file must contain `target_waveforms`, `egfs`, and `astfs`. Use the same row index across all three arrays for each waveform triplet.
 
 ## Training
 
@@ -141,7 +143,7 @@ model = ASTFModule.from_pretrained(
 
 ### Predict ASTFs
 
-Replace each `...` with a PyTorch tensor before log normalization. Pair the waveforms by row and keep the batch dimension even for one example. A single HiASTF pair has shape `(1, 256)` for each input.
+For inference, you only need the target and EGF waveforms. Replace each `...` with a PyTorch tensor before log normalization. Row `i` in `egf` must correspond to row `i` in `target_waveform`. For a single HiASTF example, keep the batch dimension so both inputs have shape `(1, 256)`.
 
 ```python
 target_waveform = ...  # (batch_size, num_samples)
@@ -151,12 +153,12 @@ predicted_astfs = model.predict(target_waveform, egf)
 print(predicted_astfs.shape)  # (batch_size, output_length)
 ```
 
-`predict()` moves the inputs to the model’s device, applies the configured transforms, and returns one ASTF per pair in physical units. Both example configurations use `output_length=256`.
+`predict()` moves the inputs to the model’s device, applies the configured transforms, and returns one ASTF in physical units per input row. Both example configurations use `output_length=256`.
 
 <details>
 <summary>Try a batch from the downloaded HiASTF dataset</summary>
 
-After loading the model, run this example in place of the tensor placeholders above. It reads the first 32 pairs from test level 1 and their labels for the plots and metrics below.
+After loading the model, run this example in place of the tensor placeholders above. It reads the first 32 waveform triplets from test level 1 and keeps the ground-truth ASTFs for the plots and metrics below.
 
 ```python
 from pathlib import Path
@@ -189,11 +191,11 @@ waveforms = plot_waveforms(target_waveform, egf, predicted_astfs, dt=dt, example
 plt.show()
 ```
 
-Each row shows a target waveform and its reconstruction, their correlation, the EGF, the predicted ASTF, and its duration. Pass `phase=phase_labels` with one `"P"` or `"S"` label per pair to group rows by phase.
+Each row shows a target waveform and its reconstruction, their correlation, the EGF, the predicted ASTF, and its duration. Pass `phase=phase_labels` with one `"P"` or `"S"` label per example to group rows by phase.
 
-Pass `actual=actual_astfs` to overlay ground truth. The example below shows six level 1 pairs from a small HiASTF subset using a SimpleCNN checkpoint.
+Pass `actual=actual_astfs` to overlay ground truth. The figure below shows SimpleCNN predictions for six examples from HiASTF test level 1.
 
-![Six waveform pairs with reconstructed targets, correlations, EGFs, and comparisons of predicted and true ASTFs and durations](docs/images/prediction-example.png)
+![Six examples showing target waveforms and reconstructions, correlations, EGFs, and predicted and true ASTFs and durations](docs/images/prediction-example.png)
 
 To compare durations and correlations across a batch, use `actual_astfs` from the HiASTF example or supply your own labels in the same shape, row order, and physical units as `predicted_astfs`.
 
