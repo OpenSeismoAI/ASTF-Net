@@ -1,4 +1,4 @@
-"""DataModule for seismic dataset loading and augmentation in ASTF-net."""
+"""DataModule for seismic dataset loading and augmentation in ASTF-Net."""
 
 import logging
 from typing import Any, Dict, List, Optional, Union
@@ -75,10 +75,6 @@ class SeismicDataModule(pl.LightningDataModule):
 
         self.dataset_class = SeismicDatasetHDF5
 
-    # ------------------------------------------------------------------
-    # Public helpers for multi-test-set evaluation
-    # ------------------------------------------------------------------
-
     def get_test_files(self) -> List[str]:
         """Return the list of all configured test HDF5 file paths."""
         return list(self._test_hdf5_files)
@@ -86,8 +82,6 @@ class SeismicDataModule(pl.LightningDataModule):
     def set_test_file(self, test_file: str) -> None:
         """Select which test HDF5 file to use for the next ``trainer.test()``."""
         self._active_test_file = test_file
-
-    # ------------------------------------------------------------------
 
     def setup(self, stage: Optional[str] = None) -> None:
         """Set up training, validation, or test datasets based on the stage.
@@ -143,7 +137,7 @@ class SeismicDataModule(pl.LightningDataModule):
             shuffle=True,
             pin_memory=True,
             drop_last=True,
-            persistent_workers=True,
+            persistent_workers=self.num_workers > 0,
         )
 
     def val_dataloader(self) -> DataLoader:

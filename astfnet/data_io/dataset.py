@@ -1,4 +1,4 @@
-"""Dataset classes for ASTF-net."""
+"""Dataset classes for ASTF-Net."""
 
 from typing import Any, Dict, Optional
 
@@ -13,7 +13,7 @@ EPSILON_FOR_LOG = 1.0
 
 
 class SeismicDatasetHDF5(Dataset):
-    """Dataset class for loading seismic data from HDF5 files."""
+    """Load waveform triplets from HDF5, with target and EGF inputs and an ASTF label."""
 
     _cached_augment_params = None
 

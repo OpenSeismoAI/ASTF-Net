@@ -20,17 +20,16 @@ _LIGHTNING_SCHED_KEYS = {"name", "monitor", "interval", "frequency"}
 class SchedulerFactory:
     """Factory that instantiates a PyTorch LR scheduler.
 
-    Configure via ``callbacks.lr_scheduler`` block in YAML::
+    Configure the scheduler at the top level of the training YAML::
 
-        callbacks:
-          lr_scheduler:
-            name: ReduceLROnPlateau  # one of SCHEDULER_REGISTRY keys
-            monitor: "val/loss_epoch"
-            interval: epoch
-            frequency: 1
-            mode: min          # scheduler-specific kwargs below this line
-            factor: 0.5
-            patience: 10
+        lr_scheduler:
+          name: ReduceLROnPlateau
+          monitor: "val/loss_epoch"
+          interval: epoch
+          frequency: 1
+          mode: min
+          factor: 0.5
+          patience: 10
 
     Attributes:
         name: Key in :data:`SCHEDULER_REGISTRY`.
@@ -56,10 +55,6 @@ class SchedulerFactory:
             raise ValueError(f"interval must be 'epoch' or 'step', got {self.interval!r}.")
         if self.frequency < 1:
             raise ValueError(f"frequency must be >= 1, got {self.frequency!r}.")
-
-    # ------------------------------------------------------------------
-    # Factory
-    # ------------------------------------------------------------------
 
     def build(self, optimizer: torch.optim.Optimizer) -> torch.optim.lr_scheduler.LRScheduler:
         """Instantiate the scheduler wrapping *optimizer*.
@@ -103,7 +98,7 @@ class SchedulerFactory:
     def from_config(cls, config: Union[DictConfig, Dict[str, Any]]) -> Optional["SchedulerFactory"]:
         """Construct from a config (DictConfig or plain dict).
 
-        Reads ``config["callbacks"]["lr_scheduler"]``.  Returns ``None``
+        Reads ``config["lr_scheduler"]``. Returns ``None``
         when that key is absent so callers can skip scheduler setup.
 
         Args:

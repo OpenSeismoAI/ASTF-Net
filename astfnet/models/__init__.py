@@ -1,4 +1,4 @@
-"""Neural network models for ASTF-net."""
+"""Neural network models for ASTF-Net."""
 
 from .base import ASTFModule
 

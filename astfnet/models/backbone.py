@@ -1,4 +1,4 @@
-"""Backbone registry and factory for ASTF-net models.
+"""Backbone registry and factory for ASTF-Net models.
 
 All raw ``nn.Module`` backbones are registered here so that the unified
 :class:`~astfnet.models.base.ASTFModule` can build any architecture from
@@ -10,10 +10,6 @@ from __future__ import annotations
 from typing import Any, Callable, Dict
 
 import torch.nn as nn
-
-# ---------------------------------------------------------------------------
-# Registry
-# ---------------------------------------------------------------------------
 
 _BACKBONE_REGISTRY: Dict[str, Callable[..., nn.Module]] = {}
 
@@ -40,11 +36,6 @@ def register_backbone(name: str) -> Callable:
 def list_backbones() -> list[str]:
     """Return sorted list of registered backbone names."""
     return sorted(_BACKBONE_REGISTRY.keys())
-
-
-# ---------------------------------------------------------------------------
-# Factory
-# ---------------------------------------------------------------------------
 
 
 def build_backbone(config: Dict[str, Any]) -> nn.Module:
@@ -89,11 +80,6 @@ def _build_from_config(cls: Callable[..., nn.Module], config: Dict[str, Any]) ->
     valid_keys = {p.name for p in sig.parameters.values() if p.name != "self"}
     filtered = {k: v for k, v in config.items() if k in valid_keys}
     return cls(**filtered)
-
-
-# ---------------------------------------------------------------------------
-# Trigger registrations by importing backbone modules
-# ---------------------------------------------------------------------------
 
 
 def _ensure_registrations() -> None:

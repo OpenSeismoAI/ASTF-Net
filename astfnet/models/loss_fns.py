@@ -7,6 +7,7 @@ import torch.nn as nn
 
 logger = logging.getLogger(__name__)
 
+
 class WeightedMSE(nn.Module):
     """Weighted Mean Squared Error loss module."""
 
@@ -14,16 +15,18 @@ class WeightedMSE(nn.Module):
         """Initialize the WeightedMSE loss module."""
         super().__init__()
 
-    def forward(self, y_pred: torch.Tensor, y_true: torch.Tensor, weights: Optional[torch.Tensor] = None) -> torch.Tensor:
+    def forward(
+        self, y_pred: torch.Tensor, y_true: torch.Tensor, weights: Optional[torch.Tensor] = None
+    ) -> torch.Tensor:
         """Calculate weighted mean squared error.
 
         Args:
             y_pred: Predicted values with shape (batch, seq_len).
             y_true: True values with shape (batch, seq_len).
-            weights: Optional weights for each batch with shape (batch,).
+            weights: Optional weight per example with shape (batch,).
 
         Returns:
-            Weighted MSE for each batch with shape (batch,).
+            Scalar mean of the weighted per-example errors.
         """
         mse = torch.pow(y_pred - y_true, 2)  # (batch, seq_len)
         mse = mse.mean(dim=1)  # (batch,)
@@ -35,7 +38,6 @@ class WeightedMSE(nn.Module):
         return weighted_mse_batch
 
 
-###################AMSELoss####################
 def _unitary_fft(x: torch.Tensor, dim: int = -1) -> torch.Tensor:
     """Unitary FFT (norm='ortho') along `dim`."""
     return torch.fft.fft(x, dim=dim, norm="ortho")

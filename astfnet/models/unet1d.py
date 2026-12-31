@@ -1,4 +1,4 @@
-"""UNet backbone models for ASTF-net."""
+"""UNet backbone models for ASTF-Net."""
 
 from typing import Optional
 
