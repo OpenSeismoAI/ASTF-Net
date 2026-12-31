@@ -57,7 +57,7 @@ Each HiASTF training example is a waveform triplet consisting of a target wavefo
 
 ### Download HiASTF
 
-Download the seven normalized HDF5 files from [HiASTF on Hugging Face](https://huggingface.co/datasets/pangruncheng/HiASTF/tree/main). The two training variants and three shared test sets take about **26 GB** in total.
+The full [HiASTF repository on Hugging Face](https://huggingface.co/datasets/pangruncheng/HiASTF/tree/main) is **52.1 GB** and includes both normalized and unnormalized data. The command below downloads only the seven normalized HDF5 files (**26 GB** total), covering training and validation for both `min0` and `min100` and the three shared test sets.
 
 ```bash
 uvx --from huggingface_hub hf download pangruncheng/HiASTF \
