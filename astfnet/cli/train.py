@@ -1,11 +1,16 @@
 import argparse
+import json
 import logging
 import os
+import subprocess
 import sys
-from typing import Dict
+from importlib.metadata import version
+from pathlib import Path
+from typing import Any, cast
 
 import pytorch_lightning as pl
-from omegaconf import OmegaConf
+import torch
+from omegaconf import DictConfig, OmegaConf
 from pytorch_lightning.callbacks import EarlyStopping, LearningRateMonitor, ModelCheckpoint
 from pytorch_lightning.loggers import TensorBoardLogger
 
@@ -16,6 +21,47 @@ from astfnet.models.optimizer import OptimizerFactory
 from astfnet.models.scheduler import SchedulerFactory
 
 logger = logging.getLogger(__name__)
+
+
+def _training_config(path: str, seed: int | None) -> dict[str, Any]:
+    """Apply the seed override before resolving YAML references."""
+    config = OmegaConf.load(path)
+    if not isinstance(config, DictConfig):
+        raise ValueError("Config must be a YAML mapping")
+    config.seed = config.get("seed", 42) if seed is None else seed
+    if type(config.seed) is not int or not 0 <= config.seed < 2**32:
+        raise ValueError("seed must be an integer between 0 and 4294967295")
+    return cast(dict[str, Any], OmegaConf.to_container(config, resolve=True, throw_on_missing=True))
+
+
+class SaveRunConfig(pl.Callback):
+    """Save the resolved training YAML and source revision beside the TensorBoard logs."""
+
+    def on_fit_start(self, trainer: pl.Trainer, pl_module: pl.LightningModule) -> None:
+        """Write once after Lightning has assigned the run directory."""
+        log_dir = trainer.log_dir  # Lightning broadcasts this property across all ranks.
+        if not trainer.is_global_zero or log_dir is None:
+            return
+        run_dir = Path(log_dir)
+        run_dir.mkdir(parents=True, exist_ok=True)
+        root = Path(__file__).resolve().parents[2]
+        commit = dirty = None
+        if (root / ".git").exists():
+            try:
+                commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root, text=True).strip()
+                dirty = bool(subprocess.check_output(["git", "status", "--porcelain"], cwd=root))
+            except (OSError, subprocess.CalledProcessError):
+                logger.warning("Could not read the Git revision")
+        metadata = {
+            "git_commit": commit,
+            "git_dirty": dirty,
+            "python": sys.version.split()[0],
+            "torch": torch.__version__,
+            "lightning": version("pytorch-lightning"),
+            "device": str(pl_module.device),
+        }
+        OmegaConf.save(dict(pl_module.hparams), run_dir / "config.yaml")
+        (run_dir / "run.json").write_text(json.dumps(metadata, indent=2) + "\n")
 
 
 def main() -> None:
@@ -40,12 +86,17 @@ def main() -> None:
         default=False,
         help="Skip test-set evaluation after training",
     )
+    parser.add_argument("--seed", type=int, help="Override the training seed (default: 42)")
     args = parser.parse_args()
 
     try:
-        config: Dict = dict(OmegaConf.load(args.config))
+        config = _training_config(args.config, args.seed)
     except OSError as exc:
         parser.error(f"cannot read --config {args.config!r}: {exc.strerror}")
+    except ValueError as exc:
+        parser.error(str(exc))
+
+    pl.seed_everything(config["seed"], workers=True)
 
     # Resolve canonical data file paths from --data CLI argument
     data_path = args.data
@@ -114,7 +165,7 @@ def main() -> None:
         default_root_dir="outputs",
         log_every_n_steps=10,
         logger=tb_logger,
-        callbacks=[early_stop_callback, lr_monitor, checkpoint_callback],
+        callbacks=[early_stop_callback, lr_monitor, checkpoint_callback, SaveRunConfig()],
     )
 
     logger.info("Starting training...")

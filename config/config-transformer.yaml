@@ -3,6 +3,9 @@
 tb_output_dir: ".sdev/output/"
 tb_exp_name: "transformer_dev"
 
+# Random seed for model initialization, data shuffling, and augmentation.
+seed: 42
+
 # Dataset — data_path must be supplied via --data CLI argument
 batch_size: 4096
 num_workers: 16
