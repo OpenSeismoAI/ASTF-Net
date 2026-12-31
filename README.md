@@ -112,9 +112,9 @@ For CPU training, `gpus: 1` tells Lightning to use one CPU device. Start trainin
 astfnet-train --config config/config-simplecnn.yaml --data data/HiASTF
 ```
 
-Training evaluates all three test levels by default. Add `--skip-test` to skip that step.
+Training evaluates all three test levels by default. Add `--skip-test` to skip the test step.
 
-The SimpleCNN example saves checkpoints under `.sdev/output/cnn_dev/version_*/checkpoints/`. Keep the YAML you used for training together with the selected `.ckpt` file. You will need both for inference.
+Each run saves the resolved `config.yaml` next to the `checkpoints/` directory. For SimpleCNN, look under `.sdev/output/cnn_dev/version_*/`. Use this YAML and a checkpoint from the same run for inference.
 
 ## Inference with a pretrained model
 
