@@ -1,4 +1,4 @@
-"""Transformer model with 1D CNN feature extractor for ASTF-net.
+"""Transformer model with 1D CNN feature extractor for ASTF-Net.
 
 Architecture overview:
     1. CNN feature extractor – extract frame-level features from the raw waveforms.

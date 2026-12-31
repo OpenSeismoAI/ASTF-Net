@@ -1,4 +1,4 @@
-"""Data preprocessing utilities for ASTF-net."""
+"""Data preprocessing utilities for ASTF-Net."""
 
 import os
 from typing import List, Tuple
@@ -71,7 +71,7 @@ def normalize_waveform(waveform: np.ndarray) -> Tuple[float, np.ndarray]:
 def load_data_pair(
     target_waveform_path: str, egf_path: str, astf_path: str
 ) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
-    """Load a pair of data, return Target, EGF, ASTF tensors.
+    """Load a waveform triplet consisting of the target, EGF, and ground-truth ASTF.
 
     Args:
         target_waveform_path: Path to target waveform file
@@ -152,15 +152,14 @@ def save_data_to_hdf5(lst_file: str, hdf5_filename: str, batch_size: int = 10000
         )
 
         # Read paths from .lst file
-        data_pairs = read_lst_file(lst_file)
+        triplets = read_lst_file(lst_file)
 
         # Cache data
         target_waveforms_batch = []
         egfs_batch = []
         astfs_batch = []
 
-        for idx, (target_waveform_path, egf_path, astf_path) in enumerate(data_pairs):
-            # Load data pair
+        for idx, (target_waveform_path, egf_path, astf_path) in enumerate(triplets):
             target_waveform_tensor, egf_tensor, astf_tensor = load_data_pair(target_waveform_path, egf_path, astf_path)
 
             # Convert data to NumPy arrays and add to batch
@@ -185,7 +184,7 @@ def save_data_to_hdf5(lst_file: str, hdf5_filename: str, batch_size: int = 10000
 
             # Output progress every 50000 samples
             if (idx + 1) % 50000 == 0:
-                print(f"Processed {idx + 1}/{len(data_pairs)} data pairs")
+                print(f"Processed {idx + 1}/{len(triplets)} waveform triplets")
 
         # If there are remaining data (less than one batch), write to HDF5 file
         if target_waveforms_batch:

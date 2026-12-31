@@ -1,4 +1,4 @@
-"""CNN backbone models for ASTF-net."""
+"""CNN backbone models for ASTF-Net."""
 
 import torch
 import torch.nn as nn

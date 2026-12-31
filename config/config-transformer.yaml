@@ -1,18 +1,24 @@
-# ASTF-net training configuration
+# ASTF-Net training with CNN-Transformer
 
+# Experiment
 tb_output_dir: ".sdev/output/"
 tb_exp_name: "transformer_dev"
 
+# Training
 # Random seed for model initialization, data shuffling, and augmentation.
 seed: 42
+max_epochs: 100
+device: "gpu"
+gpus: [0]  # For CPU training, set device to "cpu" and gpus to 1.
 
-# Dataset — data_path must be supplied via --data CLI argument
+# Data loading and normalization
+# Pass the dataset root with --data.
 batch_size: 4096
 num_workers: 16
-log_normalize_astf: false
 log_normalize_input: true
+log_normalize_astf: false
 
-# Data augmentations
+# Data augmentation
 augmentations:
   - AddRandomNoise:
       noise_level: 0.1
@@ -26,24 +32,10 @@ augmentations:
 
 max_augmentations: 1
 
-# Model hyperparameters
+# Model architecture
 model_name: "transformer"
-loss: "mse"
-max_epochs: 100
-device: "gpu"
-gpus: [0]
-
-# Optimizer — forwarded to OptimizerFactory.from_config()
-# Supported names: Adam, AdamW
-optimizer:
-  name: Adam
-  lr: 0.0001
-
-# Data input and output
 in_channels: 2
 output_length: 256
-
-# Transformer-specific
 cnn_kernel_size: 20
 cnn_stride: 5
 d_model: 256
@@ -52,7 +44,21 @@ num_encoder_layers: 4
 dim_feedforward: 256
 dropout: 0.2
 
-# Callbacks configuration
+# Loss and optimizer
+loss: "mse"
+optimizer:
+  name: Adam  # Adam or AdamW
+  lr: 0.0001
+
+# Optional learning-rate schedule. Uncomment this top-level block to enable it.
+# lr_scheduler:
+#   name: ReduceLROnPlateau
+#   monitor: "val/loss_epoch"
+#   mode: "min"
+#   factor: 0.5
+#   patience: 10
+
+# Callbacks
 callbacks:
   early_stopping:
     monitor: "val/loss_epoch"
@@ -60,14 +66,8 @@ callbacks:
     patience: 10
     min_delta: 0.0
     verbose: true
-  lr_scheduler:
-    name: ReduceLROnPlateau
-    monitor: "val/loss_epoch"
-    mode: "min"
-    factor: 0.5
-    patience: 10
   model_checkpoint:
     monitor: "val/loss_epoch"
     mode: "min"
     save_top_k: 1
-    filename: "best-{epoch:02d}-{val_loss_epoch:.4f}"
+    filename: "best-{epoch:02d}"

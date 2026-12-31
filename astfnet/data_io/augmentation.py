@@ -1,4 +1,4 @@
-"""Data augmentation modules for ASTF-net."""
+"""Data augmentation modules for ASTF-Net."""
 
 import logging
 from abc import ABC, abstractmethod
@@ -188,21 +188,3 @@ def load_augmentations(augmentation_params: Dict[str, Any]) -> List[torch.nn.Mod
                 raise ValueError(f"Unknown augmentation: {aug_name}")
             augmentations.append(augmentation)
     return augmentations
-
-
-if __name__ == "__main__":
-    augmentation_params = {
-        "data_augmentations": [
-            {"AddRandomNoise": {"noise_level": 0.5}},
-            {"DropRegion": {"max_drop_length": 10}},
-            {"AddTrend": {"min_deg": -2, "max_deg": 2}},
-            {"AddNoise": {"snr_low": 10, "snr_high": 20}},
-            {"DropChunk": {"drop_length_low": 5, "drop_length_high": 10}},
-            {"RandomShift": {"max_shift": 10}},
-        ]
-    }
-    augmenter = load_augmenter(augmentation_params)
-    assert augmenter is not None, "Expected augmenter to be non-None"
-    waveform = torch.randn(1, 100)
-    augmented_waveform, _ = augmenter(waveform, lengths=torch.tensor([1.0]))
-    print(augmented_waveform.shape)

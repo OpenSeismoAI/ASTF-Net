@@ -1,11 +1,7 @@
-"""Common data constants and path resolution for ASTF-net."""
+"""Common data constants and path resolution for ASTF-Net."""
 
 import os
 from typing import Any, Dict, List
-
-# ---------------------------------------------------------------------------
-# Canonical file names
-# ---------------------------------------------------------------------------
 
 TRAIN_VARIANT = "min0"
 TRAIN_SUBDIR = f"EGFs_new_3_with_ASTFs_vr_ratio2_{TRAIN_VARIANT}"
@@ -18,11 +14,6 @@ TEST_FILENAMES: List[str] = [
     "Test_level2_new_3_pairs_Samezero256_normalize_vr_1.h5",
     "Test_level3_new_3_pairs_Samezero256_normalize_vr_1.h5",
 ]
-
-
-# ---------------------------------------------------------------------------
-# Path resolution
-# ---------------------------------------------------------------------------
 
 
 def resolve_data_paths(data_path: str) -> Dict[str, Any]:

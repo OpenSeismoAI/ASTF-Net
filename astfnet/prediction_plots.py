@@ -63,7 +63,7 @@ def _draw_duration(
         ax.text(
             0.5,
             0.5,
-            "No pairs within display range",
+            "No durations within display range",
             ha="center",
             transform=ax.transAxes,
             fontsize=15,
@@ -170,7 +170,7 @@ def plot_summary(
 def _center_waveforms(
     actual: np.ndarray, predicted: np.ndarray, dt: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Center each pair on its joint effective interval and pad unrecorded samples with zeros."""
+    """Center the actual and predicted ASTFs together and pad unrecorded samples with zeros."""
     pairs = np.stack((actual, predicted), axis=1)
     magnitude = np.where(np.isfinite(pairs), np.abs(pairs), 0.0)
     peak = magnitude.max(axis=-1, keepdims=True)
@@ -207,7 +207,7 @@ def _example_rows(total: int, examples: int, phase: Sequence[str] | np.ndarray |
     if phase is not None:
         labels = np.char.upper(np.char.strip(np.asarray(phase, dtype=str)))
         if labels.shape != (total,):
-            raise ValueError("phase must contain one label per waveform pair")
+            raise ValueError("phase must contain one label per example")
         p, s = np.flatnonzero(labels == "P"), np.flatnonzero(labels == "S")
         if examples >= 2 and len(p) and len(s):
             p = p[np.linspace(0, len(p) - 1, min(len(p), (examples + 1) // 2), dtype=int)]
@@ -230,19 +230,19 @@ def plot_waveforms(
 
     Args:
         target: Raw target waveforms of shape (records, samples).
-        egf: Paired empirical Green's functions with the same shape.
+        egf: Empirical Green's functions in the same shape and row order as the targets.
         predicted: Predicted physical ASTFs of shape (records, output_length).
         actual: Optional ground-truth ASTFs matching the predictions.
         dt: Sample interval in seconds, common to all inputs.
-        phase: Optional P/S labels, one per pair. P examples appear above S.
-        examples: Maximum number of evenly sampled pairs, sorted by predicted
+        phase: Optional P/S labels, one per example. P examples appear above S.
+        examples: Maximum number of evenly sampled examples, sorted by predicted
             D80 within each phase.
 
     Returns:
         A Matplotlib figure. ASTFs are centered together for display only.
     """
     if target.shape != egf.shape or len(predicted) != len(target):
-        raise ValueError("Target and EGF shapes must match, with one prediction per pair")
+        raise ValueError("Target and EGF shapes must match, with one prediction per row")
     if actual is not None and actual.shape != predicted.shape:
         raise ValueError("Actual and predicted ASTF shapes must match")
     rows, split = _example_rows(len(target), examples, phase)

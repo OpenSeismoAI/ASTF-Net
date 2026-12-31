@@ -21,7 +21,7 @@ def build_from_config(
         cfg: Top-level config — either an :class:`~omegaconf.DictConfig`
             (from ``OmegaConf.load``) or a plain :class:`dict`.
         path: Dot-separated key path to the sub-config block
-            (e.g. ``"optimizer"`` or ``"callbacks.lr_scheduler"``).
+            (e.g. ``"optimizer"`` or ``"lr_scheduler"``).
         own_keys: Keys consumed by the factory itself and *not* forwarded
             as extra kwargs.
         defaults: Default value for every key in *own_keys*.  Must cover

@@ -57,14 +57,14 @@ def duration_at_cumulative_area(waveforms: Waveforms, dt: float, fraction: float
 
 
 def waveform_cc(actual: Waveforms, predicted: Waveforms) -> np.ndarray:
-    """Compute the Pearson correlation of each waveform pair.
+    """Compute the Pearson correlation between corresponding rows of two waveform batches.
 
     Args:
         actual: Reference waveforms, one per row.
         predicted: Predicted waveforms with matching rows and sample counts.
 
     Returns:
-        One coefficient per pair, with NaN for constant or nonfinite traces.
+        One coefficient per row, with NaN for constant or nonfinite traces.
     """
     actual, predicted = as_waveforms(actual), as_waveforms(predicted)
     if actual.shape != predicted.shape:
@@ -124,7 +124,7 @@ def reconstruct_waveforms(
         raise ValueError("dt must be finite and positive")
     target, egf, astf = map(as_waveforms, (target, egf, astf))
     if target.shape != egf.shape or len(astf) != len(target):
-        raise ValueError("Target and EGF shapes must match, with one ASTF per pair")
+        raise ValueError("Target and EGF shapes must match, with one ASTF per row")
     radius = min(int(np.floor(0.40 / dt)), target.shape[1] + astf.shape[1] - 1)
     shifts = sorted(range(-radius, radius + 1), key=lambda shift: (abs(shift), shift))
     reconstructions, coefficients, lags = [], [], []
