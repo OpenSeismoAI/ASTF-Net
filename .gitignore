@@ -79,7 +79,6 @@ target/
 
 # Jupyter Notebook
 .ipynb_checkpoints
-/notebooks/inference_examples.ipynb
 
 # IPython
 profile_default/
