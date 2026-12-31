@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Self, cast
 
 import pytorch_lightning as pl
 import torch
+from omegaconf import OmegaConf
 
 from astfnet.models.backbone import build_backbone
 from astfnet.models.loss_fns import load_loss
@@ -50,6 +52,83 @@ class ASTFModule(pl.LightningModule):
         self._optimizer_factory = optimizer_factory
 
         self._scheduler_factory = scheduler_factory
+
+    @classmethod
+    def from_pretrained(
+        cls, *, config_path: str | Path, ckpt_path: str | Path, device: str | torch.device = "cpu"
+    ) -> Self:
+        """Restore a trained model from its configuration and checkpoint.
+
+        Args:
+            config_path: Path to the YAML configuration used for training.
+            ckpt_path: Path to the matching Lightning checkpoint from a trusted source.
+            device: Inference device, such as ``"cpu"``, ``"cuda:0"``, or ``"mps"``.
+                Defaults to CPU.
+
+        Returns:
+            The restored model in evaluation mode on the requested device.
+        """
+        config = OmegaConf.to_container(OmegaConf.load(config_path), resolve=True)
+        if not isinstance(config, dict):
+            raise ValueError("Config must be a YAML mapping")
+        # Restore on CPU so only the model moves to the inference device.
+        model = cls.load_from_checkpoint(
+            ckpt_path,
+            config=cast(Dict[str, Any], config),
+            map_location="cpu",
+            weights_only=False,
+            strict=True,
+        )
+        return model.to(device).eval()
+
+    @property
+    def log_normalize_input(self) -> bool:
+        """Whether to apply signed-log normalization to input waveforms.
+
+        Returns:
+            The configured flag, defaulting to ``True`` when omitted.
+        """
+        return self.hparams.get("log_normalize_input", True)
+
+    @property
+    def log_normalize_astf(self) -> bool:
+        """Whether training used signed-log normalization of ASTF labels.
+
+        Returns:
+            ``True`` if prediction should invert the transform. Defaults to ``True``.
+        """
+        return self.hparams.get("log_normalize_astf", True)
+
+    @torch.inference_mode()
+    def predict(self, target_waveform: torch.Tensor, egf: torch.Tensor) -> torch.Tensor:
+        """Predict physical ASTFs from raw paired (batch, time) tensors.
+
+        Inputs are moved to the model's device and dtype. Normalization follows
+        the training config. Dropout is disabled for this call, and the previous
+        training mode is restored afterward. Use ``forward`` for model-space inputs.
+
+        Args:
+            target_waveform: Raw target waveforms of shape ``(batch_size, time)``.
+            egf: Raw empirical Green's functions of the same shape, paired by row.
+
+        Returns:
+            Predicted ASTFs in physical units with shape ``(batch_size, output_length)``,
+            on the model's device and in the same order as the input pairs.
+        """
+        was_training = self.training
+        self.eval()
+        try:
+            target_waveform = target_waveform.to(device=self.device, dtype=self.dtype)
+            egf = egf.to(device=self.device, dtype=self.dtype)
+            if self.log_normalize_input:
+                target_waveform = target_waveform.sign() * torch.log(target_waveform.abs() + 1.0)
+                egf = egf.sign() * torch.log(egf.abs() + 1.0)
+            prediction = self(target_waveform, egf)
+            if self.log_normalize_astf:
+                prediction = prediction.sign() * torch.expm1(prediction.abs())
+            return prediction
+        finally:
+            self.train(was_training)
 
     # ------------------------------------------------------------------
     # Forward
