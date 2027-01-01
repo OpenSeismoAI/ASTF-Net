@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -11,7 +12,6 @@ import torch
 from omegaconf import OmegaConf
 
 from astfnet.cli.train import _training_config, main
-from astfnet.constants import TRAIN_FILENAME, VAL_FILENAME
 
 
 def test_config_is_required(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -50,9 +50,18 @@ def test_invalid_seed(tmp_path: Path, settings: str) -> None:
 
 def test_replay_saved_training_config(tmp_path: Path) -> None:
     rng = np.random.default_rng(0)
-    for filename in (TRAIN_FILENAME, VAL_FILENAME):
-        with h5py.File(tmp_path / filename, "w") as data:
-            for key in ("target_waveforms", "egfs", "astfs"):
+    root = tmp_path / "my-dataset"
+    (root / "splits").mkdir(parents=True)
+    (root / "dataset.yaml").write_text(
+        "version: 1\n"
+        "train: splits/fit.h5\n"
+        "validation: splits/holdout.h5\n"
+        "test: [evaluation.h5]\n"
+        "fields: {target: inputs/event, egf: inputs/green, astf: labels/pulse}\n"
+    )
+    for filename in ("fit.h5", "holdout.h5"):
+        with h5py.File(root / "splits" / filename, "w") as data:
+            for key in ("inputs/event", "inputs/green", "labels/pulse"):
                 data[key] = rng.normal(size=(8, 256))
 
     config = OmegaConf.load(Path(__file__).parents[1] / "config/config-simplecnn.yaml")
@@ -61,12 +70,14 @@ def test_replay_saved_training_config(tmp_path: Path) -> None:
     OmegaConf.save(config, source)
     run = tmp_path / config.tb_exp_name / "version_0"
     saved = run / "config.yaml"
-    command = [sys.executable, "-m", "astfnet.cli.train", "--data", str(tmp_path), "--skip-test", "--config"]
+    command = [sys.executable, "-m", "astfnet.cli.train", "--data", str(root), "--config"]
     env = dict(os.environ, OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
-    subprocess.run([*command, str(source), "--seed", "7"], env=env, check=True)
+    subprocess.run([*command, str(source), "--seed", "7", "--skip-test"], env=env, check=True)
     assert OmegaConf.load(saved).seed == 7
     assert json.loads((run / "run.json").read_text())["device"] == "cpu"
-    subprocess.run([*command, str(saved)], env=env, check=True)
+    shutil.copyfile(root / "splits/holdout.h5", root / "evaluation.h5")
+    replay = subprocess.run([*command, str(saved)], env=env, check=True, capture_output=True, text=True)
+    assert "evaluation" in replay.stdout
 
     def weights(index: int) -> dict[str, torch.Tensor]:
         path = run.parent / f"version_{index}/checkpoints/last.ckpt"

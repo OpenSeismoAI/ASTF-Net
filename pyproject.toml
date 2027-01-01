@@ -41,6 +41,7 @@ dev = [
 
 [project.scripts]
 astfnet-train="astfnet.cli.train:main"
+astfnet-evaluate="astfnet.cli.evaluate:main"
 
 [tool.setuptools]
 include-package-data = true

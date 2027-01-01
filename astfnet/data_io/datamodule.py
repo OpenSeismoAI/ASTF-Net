@@ -1,14 +1,15 @@
 """DataModule for seismic dataset loading and augmentation in ASTF-Net."""
 
 import logging
-from typing import Any, Dict, List, Optional, Union
+from collections.abc import Sequence
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 import pytorch_lightning as pl
 from torch.utils.data import DataLoader
 
-from astfnet.data_io.dataset import (
-    SeismicDatasetHDF5,
-)
+from astfnet.data_io.dataset import SeismicDatasetHDF5
+from astfnet.data_io.layout import HDF5Fields
 
 logger = logging.getLogger(__name__)
 
@@ -27,14 +28,15 @@ class SeismicDataModule(pl.LightningDataModule):
 
     def __init__(
         self,
-        train_hdf5_file: str,
-        val_hdf5_file: str,
-        test_hdf5_files: Optional[Union[str, List[str]]] = None,
+        train_hdf5_file: str | Path,
+        val_hdf5_file: str | Path,
+        test_hdf5_files: str | Path | Sequence[str | Path] | None = None,
         batch_size: int = 32,
         num_workers: int = 0,
         log_normalize_astf: bool = True,
         log_normalize_input: bool = True,
         augmentation_params: Optional[Dict[str, Any]] = None,
+        fields: HDF5Fields = HDF5Fields(),
     ) -> None:
         """Initialize the SeismicDataModule.
 
@@ -49,6 +51,7 @@ class SeismicDataModule(pl.LightningDataModule):
             log_normalize_input: Apply log-normalisation to inputs.
             augmentation_params: Dict with ``"augmentations"`` and
                 ``"max_augmentations"`` keys. ``None`` disables augmentation.
+            fields: HDF5 dataset keys shared by all splits.
         """
         super().__init__()
         self.train_hdf5_file = train_hdf5_file
@@ -57,6 +60,7 @@ class SeismicDataModule(pl.LightningDataModule):
         self.num_workers = num_workers
         self.log_normalize_astf = log_normalize_astf
         self.log_normalize_input = log_normalize_input
+        self.fields = fields
         self.augmentation_params = augmentation_params or {
             "augmentations": [],
             "max_augmentations": 0,
@@ -65,10 +69,10 @@ class SeismicDataModule(pl.LightningDataModule):
         # Normalise test files to a list
         if test_hdf5_files is None:
             self._test_hdf5_files: List[str] = []
-        elif isinstance(test_hdf5_files, str):
-            self._test_hdf5_files = [test_hdf5_files]
+        elif isinstance(test_hdf5_files, (str, Path)):
+            self._test_hdf5_files = [str(test_hdf5_files)]
         else:
-            self._test_hdf5_files = list(test_hdf5_files)
+            self._test_hdf5_files = [str(path) for path in test_hdf5_files]
 
         # The file used for the *current* test run
         self._active_test_file: Optional[str] = self._test_hdf5_files[0] if self._test_hdf5_files else None
@@ -79,9 +83,20 @@ class SeismicDataModule(pl.LightningDataModule):
         """Return the list of all configured test HDF5 file paths."""
         return list(self._test_hdf5_files)
 
-    def set_test_file(self, test_file: str) -> None:
+    def set_test_file(self, test_file: str | Path) -> None:
         """Select which test HDF5 file to use for the next ``trainer.test()``."""
-        self._active_test_file = test_file
+        self._active_test_file = str(test_file)
+
+    def _load_dataset(
+        self, path: str | Path, augmentation_params: Optional[Dict[str, Any]] = None
+    ) -> SeismicDatasetHDF5:
+        return self.dataset_class(
+            path,
+            augmentation_params=augmentation_params,
+            log_normalize_astf=self.log_normalize_astf,
+            log_normalize_input=self.log_normalize_input,
+            fields=self.fields,
+        )
 
     def setup(self, stage: Optional[str] = None) -> None:
         """Set up training, validation, or test datasets based on the stage.
@@ -89,31 +104,13 @@ class SeismicDataModule(pl.LightningDataModule):
         Args:
             stage: One of {"fit", "validate", "test"} or None.
         """
-        if stage == "fit" or stage is None:
-            logger.info("Setting up training datasets...")
-            self.train_dataset = self.dataset_class(
-                self.train_hdf5_file,
-                augmentation_params=self.augmentation_params,
-                log_normalize_astf=self.log_normalize_astf,
-                log_normalize_input=self.log_normalize_input,
-            )
-            logger.info("Setting up validation datasets...")
+        if stage in ("fit", None):
+            logger.info("Setting up training dataset...")
+            self.train_dataset = self._load_dataset(self.train_hdf5_file, self.augmentation_params)
 
-            self.val_dataset = self.dataset_class(
-                self.val_hdf5_file,
-                augmentation_params=None,
-                log_normalize_astf=self.log_normalize_astf,
-                log_normalize_input=self.log_normalize_input,
-            )
-
-        elif stage == "validate":
+        if stage in ("fit", "validate", None):
             logger.info("Setting up validation dataset...")
-            self.val_dataset = self.dataset_class(
-                self.val_hdf5_file,
-                augmentation_params=None,
-                log_normalize_astf=self.log_normalize_astf,
-                log_normalize_input=self.log_normalize_input,
-            )
+            self.val_dataset = self._load_dataset(self.val_hdf5_file)
 
         elif stage == "test":
             if self._active_test_file is None:
@@ -121,12 +118,7 @@ class SeismicDataModule(pl.LightningDataModule):
                     "No test HDF5 file configured. Pass test_hdf5_files or call set_test_file() before testing."
                 )
             logger.info("Setting up test dataset from: %s", self._active_test_file)
-            self.test_dataset = self.dataset_class(
-                self._active_test_file,
-                augmentation_params=None,
-                log_normalize_astf=self.log_normalize_astf,
-                log_normalize_input=self.log_normalize_input,
-            )
+            self.test_dataset = self._load_dataset(self._active_test_file)
 
     def train_dataloader(self) -> DataLoader:
         """Create and return the training DataLoader."""

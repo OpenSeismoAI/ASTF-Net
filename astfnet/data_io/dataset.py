@@ -1,5 +1,6 @@
 """Dataset classes for ASTF-Net."""
 
+from pathlib import Path
 from typing import Any, Dict, Optional
 
 import h5py
@@ -8,6 +9,7 @@ import torch
 from torch.utils.data import Dataset
 
 from astfnet.data_io.augmentation import load_augmenter
+from astfnet.data_io.layout import HDF5Fields, waveform_arrays
 
 EPSILON_FOR_LOG = 1.0
 
@@ -19,10 +21,11 @@ class SeismicDatasetHDF5(Dataset):
 
     def __init__(
         self,
-        hdf5_file: str,
+        hdf5_file: str | Path,
         augmentation_params: Optional[Dict[str, Any]] = None,
         log_normalize_astf: bool = True,
         log_normalize_input: bool = True,
+        fields: HDF5Fields = HDF5Fields(),
     ) -> None:
         """Initialize the dataset.
 
@@ -31,13 +34,15 @@ class SeismicDatasetHDF5(Dataset):
             augmentation_params: Augmentation config.
             log_normalize_astf: Whether to log-normalize ASTF.
             log_normalize_input: Whether to log-normalize input waveforms.
+            fields: HDF5 dataset keys for target, EGF, and ASTF waveforms.
         """
         self.hdf5_file = hdf5_file
 
         with h5py.File(self.hdf5_file, "r") as hf:
-            self.target_waveforms = hf["target_waveforms"][:]
-            self.egfs = hf["egfs"][:]
-            self.astfs = hf["astfs"][:]
+            target, egf, astf = waveform_arrays(hf, fields)
+            self.target_waveforms = target[:]
+            self.egfs = egf[:]
+            self.astfs = astf[:]
 
         self.augmenter = load_augmenter(augmentation_params or {})
         self.log_normalize_astf = log_normalize_astf

@@ -2,7 +2,7 @@
 
 ASTF-Net is an open-source deep learning framework for apparent source time function (ASTF) inversion. It estimates an ASTF from a target seismic waveform and the corresponding empirical Green’s function (EGF).
 
-Train a model on HiASTF or use a pretrained checkpoint to predict ASTFs from your own waveform data.
+Train a model on HiASTF-mini or use a pretrained checkpoint to predict ASTFs from your own waveform data.
 
 ## Table of contents
 
@@ -51,59 +51,62 @@ The last command should display the training options. Run the remaining commands
 
 > Already have a checkpoint and its training YAML? Go straight to [inference](#inference-with-a-pretrained-model) with your own target and EGF waveforms.
 
+### Quickstart with HiASTF-mini
+
+Run the full example from the repository root.
+
+```bash
+./scripts/quickstart.sh
+```
+
+The script downloads HiASTF-mini if needed, trains SimpleCNN for one epoch, and evaluates the saved checkpoint on all three test sets. It selects CUDA when PyTorch can use it, MPS on supported Macs, or CPU. To force a CPU run, use `ASTFNET_DEVICE=cpu ./scripts/quickstart.sh`.
+
+Each run creates a new directory under `outputs/`. The script prints the path to `evaluation/`, which contains `scores.csv`, a summary plot, and one waveform plot per test set.
+
 ## Dataset setup
 
 Each HiASTF training example is a waveform triplet consisting of a target waveform, an EGF, and a ground-truth ASTF. The model takes the target and EGF as inputs and learns to predict the ASTF.
 
-### Download HiASTF
+### Download HiASTF-mini
 
-The full [HiASTF repository on Hugging Face](https://huggingface.co/datasets/pangruncheng/HiASTF/tree/main) is **52.1 GB** and includes both normalized and unnormalized data. The command below downloads only the seven normalized HDF5 files (**26 GB** total), covering training and validation for both `min0` and `min100` and the three shared test sets.
+The quickstart uses HiASTF-mini, a subset with training, validation, and three test files. The download includes the `dataset.yaml` manifest that ASTF-Net reads from the dataset root. [HiASTF-mini on Hugging Face](https://huggingface.co/datasets/OpenSeismoAI/HiASTF-mini)
 
 ```bash
-uvx --from huggingface_hub hf download pangruncheng/HiASTF \
+uvx --from huggingface_hub hf download OpenSeismoAI/HiASTF-mini \
   --repo-type dataset \
-  --include '*/*_normalize_*.h5' \
-  --local-dir data/HiASTF
+  --local-dir data/HiASTF-mini
 ```
 
-Pass the download directory to the training command as `--data data/HiASTF`. The default layout works without moving files.
+For larger runs, see the complete dataset, which includes both normalized and unnormalized data. [Original HiASTF dataset on Hugging Face](https://huggingface.co/datasets/pangruncheng/HiASTF)
 
-<details>
-<summary>Expected HiASTF directory structure</summary>
+### Describe a dataset with `dataset.yaml`
 
-```text
-data/HiASTF/
-├── EGFs_new_3_with_ASTFs_vr_ratio2_min0/
-│   ├── Train_new_3_pairs_Samezero256_normalize_vr_ratio2_min0_2.h5
-│   └── Validation_new_3_pairs_Samezero256_normalize_vr_ratio2_min0_2.h5
-├── EGFs_new_3_with_ASTFs_vr_ratio2_min100/
-│   ├── Train_new_3_pairs_Samezero256_normalize_vr_ratio2_min100_2.h5
-│   └── Validation_new_3_pairs_Samezero256_normalize_vr_ratio2_min100_2.h5
-└── test_set/
-    ├── Test_level1_new_3_pairs_Samezero256_normalize_vr_1.h5
-    ├── Test_level2_new_3_pairs_Samezero256_normalize_vr_1.h5
-    └── Test_level3_new_3_pairs_Samezero256_normalize_vr_1.h5
+The directory you pass to `--data` must contain a `dataset.yaml` manifest. HiASTF-mini ships with the manifest shown below.
+
+```yaml
+version: 1
+train: Train_new_3_pairs_Samezero256_normalize_vr_ratio2_min0_2.h5
+validation: Validation_new_3_pairs_Samezero256_normalize_vr_ratio2_min0_2.h5
+test:
+  - test_set/Test_level1_new_3_pairs_Samezero256_normalize_vr_1.h5
+  - test_set/Test_level2_new_3_pairs_Samezero256_normalize_vr_1.h5
+  - test_set/Test_level3_new_3_pairs_Samezero256_normalize_vr_1.h5
+fields:
+  target: target_waveforms
+  egf: egfs
+  astf: astfs
 ```
+If you prepare your own dataset, include a manifest with paths relative to the dataset root.
 
-</details>
-
-### Choose a training variant or custom layout
-
-Training uses `min0` by default. To use the duration-balanced `min100` variant, set `TRAIN_VARIANT = "min100"` in [`astfnet/constants.py`](astfnet/constants.py). Both variants share the same three test sets.
-
-For a **custom dataset layout**, edit the following constants in the same file. The editable installation picks up your changes the next time you run training.
-
-| What to configure | Constants |
-| --- | --- |
-| Subdirectories relative to `--data` | `TRAIN_SUBDIR`, `TEST_SUBDIR` |
-| Training and validation filenames under `TRAIN_SUBDIR` | `TRAIN_FILENAME`, `VAL_FILENAME` |
-| Test filenames under `TEST_SUBDIR` | `TEST_FILENAMES` |
-
-Each HDF5 file must contain `target_waveforms`, `egfs`, and `astfs`. Use the same row index across all three arrays for each waveform triplet.
+Training requires one `train` and one `validation` file. The optional `test` list sets the evaluation order. Training uses each test filename stem as its metric prefix, so use distinct stems. A dataset used only for checkpoint evaluation needs just `version` and `test` if it uses the default HDF5 keys. The optional `fields` mapping applies to every split. Its defaults are `target_waveforms`, `egfs`, and `astfs` for `target`, `egf`, and `astf`. Each array has shape `(examples, samples)`, and row `i` must describe the same example in all three arrays. The target and EGF widths must match, and the ASTF width must match the model output.
 
 ## Training
 
-Choose a YAML configuration for [SimpleCNN](config/config-simplecnn.yaml) or the [CNN-Transformer](config/config-transformer.yaml). Both examples target GPU 0. For a one-epoch CPU run, change these entries in the selected YAML file.
+To run training manually for one epoch on CPU, make a copy of the SimpleCNN config and set the following values in the copy. [SimpleCNN config](config/config-simplecnn.yaml)
+
+```bash
+cp config/config-simplecnn.yaml config-simplecnn-mini.yaml
+```
 
 ```yaml
 device: cpu
@@ -113,15 +116,27 @@ batch_size: 128
 max_epochs: 1
 ```
 
-For CPU training, `gpus: 1` tells Lightning to use one CPU device. Run the following command for SimpleCNN. For the CNN-Transformer, substitute `config/config-transformer.yaml`.
+For CPU training, `gpus: 1` tells Lightning to use one CPU device. Once you’ve saved the settings, run the quickstart.
 
 ```bash
-astfnet-train --config config/config-simplecnn.yaml --data data/HiASTF
+astfnet-train --config config-simplecnn-mini.yaml --data data/HiASTF-mini
 ```
 
-Training ends with evaluation on all three test levels. Add `--skip-test` to skip evaluation.
+Training ends with evaluation on each configured test file. Add `--skip-test` to run training and validation only.
+
+To try the CNN-Transformer, start with its config and apply the same settings for a one-epoch CPU run. [CNN-Transformer config](config/config-transformer.yaml)
 
 Each run saves its resolved `config.yaml` and a `checkpoints/` directory. For SimpleCNN, look under `.sdev/output/cnn_dev/version_*/`. Pair the YAML with `best-epoch=*.ckpt` for the lowest validation loss or `last.ckpt` for the final epoch of that run.
+
+To evaluate an existing checkpoint, pass its saved training config and the dataset root to `astfnet-evaluate`. The command reads the test files listed in `dataset.yaml` and saves scores and plots in the output directory.
+
+```bash
+astfnet-evaluate \
+  --data data/HiASTF-mini \
+  --config /path/to/config.yaml \
+  --checkpoint /path/to/model.ckpt \
+  --output outputs/evaluation
+```
 
 ## Inference with a pretrained model
 
@@ -156,22 +171,21 @@ print(predicted_astfs.shape)  # (batch_size, output_length)
 `predict()` moves the inputs to the model’s device, applies the configured transforms, and returns one ASTF in physical units per input row. Both example configurations use `output_length=256`.
 
 <details>
-<summary>Try a batch from the downloaded HiASTF dataset</summary>
+<summary>Try a batch from HiASTF-mini</summary>
 
 After loading the model, run this example in place of the tensor placeholders above. It reads the first 32 waveform triplets from test level 1 and keeps the ground-truth ASTFs for the plots and metrics below.
 
 ```python
-from pathlib import Path
-
 import h5py
 import torch
-from astfnet.constants import TEST_FILENAMES, TEST_SUBDIR
+from astfnet.data_io.layout import load_dataset_layout, waveform_arrays
 
-path = Path("data/HiASTF") / TEST_SUBDIR / TEST_FILENAMES[0]
-with h5py.File(path, "r") as data:
-    target_waveform = torch.from_numpy(data["target_waveforms"][:32])
-    egf = torch.from_numpy(data["egfs"][:32])
-    actual_astfs = data["astfs"][:32]
+layout = load_dataset_layout("data/HiASTF-mini")
+with h5py.File(layout.test_files(required=True)[0], "r") as data:
+    targets, egfs, astfs = waveform_arrays(data, layout.fields)
+    target_waveform = torch.from_numpy(targets[:32])
+    egf = torch.from_numpy(egfs[:32])
+    actual_astfs = astfs[:32]
 
 predicted_astfs = model.predict(target_waveform, egf)
 ```
