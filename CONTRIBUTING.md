@@ -77,11 +77,11 @@ and a training step on a small batch. See [the model tests](tests/test_models.py
 ### Adding a dataset
 
 Document the source, license, directory layout, sampling rate, and any
-preprocessing. The [HiASTF loader](astfnet/data_io/dataset.py) reads each
-waveform triplet from the same row in `target_waveforms`, `egfs`, and `astfs`.
-Explain how your dataset keeps the inputs and labels aligned and how to
-select it. Include a small synthetic fixture like the examples in
-[the data tests](tests/test_data.py).
+preprocessing. Include a [dataset manifest](README.md#describe-a-dataset-with-datasetyaml)
+in the dataset root with the split paths and any custom HDF5 keys. The loader
+reads the two inputs and their ASTF label from the same row in each array.
+Explain how your dataset keeps those rows aligned. Include a small synthetic
+fixture like the examples in [the data tests](tests/test_data.py).
 
 ## Test your changes
 

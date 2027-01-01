@@ -1,7 +1,6 @@
 import argparse
 import json
 import logging
-import os
 import subprocess
 import sys
 from importlib.metadata import version
@@ -14,8 +13,8 @@ from omegaconf import DictConfig, OmegaConf
 from pytorch_lightning.callbacks import EarlyStopping, LearningRateMonitor, ModelCheckpoint
 from pytorch_lightning.loggers import TensorBoardLogger
 
-from astfnet.constants import resolve_data_paths
 from astfnet.data_io.datamodule import SeismicDataModule
+from astfnet.data_io.layout import load_dataset_layout
 from astfnet.models import ASTFModule
 from astfnet.models.optimizer import OptimizerFactory
 from astfnet.models.scheduler import SchedulerFactory
@@ -76,9 +75,9 @@ def main() -> None:
     )
     parser.add_argument(
         "--data",
-        type=str,
+        type=Path,
         required=True,
-        help="Path to the HiASTF dataset root",
+        help="Dataset root containing dataset.yaml",
     )
     parser.add_argument(
         "--skip-test",
@@ -96,13 +95,16 @@ def main() -> None:
     except ValueError as exc:
         parser.error(str(exc))
 
-    pl.seed_everything(config["seed"], workers=True)
+    try:
+        layout = load_dataset_layout(args.data)
+        train_hdf5_file, val_hdf5_file = layout.fit_files()
+        test_hdf5_files = [] if args.skip_test else layout.test_files()
+        if len({path.stem for path in test_hdf5_files}) != len(test_hdf5_files):
+            raise ValueError("Test filenames must have distinct stems for logging metrics.")
+    except (ValueError, OSError) as exc:
+        parser.error(str(exc))
 
-    data_path = args.data
-    resolved = resolve_data_paths(data_path)
-    train_hdf5_file = resolved["train_hdf5_file"]
-    val_hdf5_file = resolved["val_hdf5_file"]
-    test_hdf5_files = resolved["test_hdf5_files"]
+    pl.seed_everything(config["seed"], workers=True)
 
     max_epochs = config["max_epochs"]
 
@@ -120,6 +122,7 @@ def main() -> None:
         log_normalize_astf=config.get("log_normalize_astf", True),
         log_normalize_input=config.get("log_normalize_input", True),
         augmentation_params=augmentation_params,
+        fields=layout.fields,
     )
 
     optimizer_factory = OptimizerFactory.from_config(config)
@@ -167,20 +170,13 @@ def main() -> None:
     logger.info("Starting training...")
     trainer.fit(model, datamodule=datamodule)
 
-    skip_test = args.skip_test
-    if not skip_test:
-        logger.info("Starting evaluation on test sets...")
-        test_files = datamodule.get_test_files()
-        if not test_files:
-            logger.info("No test files configured. Skipping test evaluation.")
-        else:
-            for test_file in test_files:
-                test_name = os.path.splitext(os.path.basename(test_file))[0]
-                logger.info(f"Evaluating on test set: {test_name}")
-
-                model.set_test_prefix(test_name)
-                datamodule.set_test_file(test_file)
-                trainer.test(model, datamodule=datamodule)
+    if not test_hdf5_files and not args.skip_test:
+        logger.info("No test files configured. Skipping test evaluation.")
+    for test_file in test_hdf5_files:
+        logger.info("Evaluating on test set: %s", test_file)
+        model.set_test_prefix(test_file.stem)
+        datamodule.set_test_file(test_file)
+        trainer.test(model, datamodule=datamodule)
 
 
 if __name__ == "__main__":

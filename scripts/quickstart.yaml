@@ -1,0 +1,66 @@
+# ASTF-Net HiASTF-mini quickstart with SimpleCNN
+
+# Experiment
+tb_output_dir: "${oc.env:ASTFNET_RUN_DIR,outputs/hiastf-mini}"
+tb_exp_name: "simplecnn"
+
+# Training
+# Random seed for model initialization, data shuffling, and augmentation.
+seed: 42
+max_epochs: 1
+device: "${oc.env:ASTFNET_DEVICE,cpu}"
+gpus: 1
+
+# Data loading and normalization
+# Pass the dataset root with --data.
+batch_size: 128
+num_workers: 0
+log_normalize_input: true
+log_normalize_astf: false
+
+# Data augmentation
+augmentations:
+  - AddRandomNoise:
+      noise_level: 0.1
+  - DropRegion:
+      max_drop_length: 10
+  - AddTrend:
+      min_deg: -1
+      max_deg: 1
+  - RandomShift:
+      max_shift: 10
+
+max_augmentations: 1
+
+# Model architecture
+model_name: "simplecnn"
+in_channels: 2
+output_length: 256
+
+# Loss and optimizer
+loss: "mse"
+optimizer:
+  name: Adam  # Adam or AdamW
+  lr: 0.0001
+
+# Optional learning-rate schedule. Uncomment this top-level block to enable it.
+# lr_scheduler:
+#   name: ReduceLROnPlateau
+#   monitor: "val/loss_epoch"
+#   mode: "min"
+#   factor: 0.5
+#   patience: 10
+
+# Callbacks
+callbacks:
+  early_stopping:
+    monitor: "val/loss_epoch"
+    mode: "min"
+    patience: 20
+    min_delta: 0.0
+    verbose: true
+  model_checkpoint:
+    monitor: "val/loss_epoch"
+    mode: "min"
+    save_top_k: 1
+    filename: "best-{epoch:02d}"
