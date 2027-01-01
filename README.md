@@ -7,14 +7,15 @@ Train a model on HiASTF-mini or use a pretrained checkpoint to predict ASTFs fro
 ## Table of contents
 
 1. [Installation](#installation)
-2. [Dataset setup](#dataset-setup)
-3. [Training](#training)
-4. [Inference with a pretrained model](#inference-with-a-pretrained-model)
-5. [Prediction visualizations](#prediction-visualizations)
-6. [Evaluation metrics](#evaluation-metrics)
-7. [Development and testing](#development-and-testing)
-8. [Citation](#citation)
-9. [License](#license)
+2. [Quickstart with HiASTF-mini](#quickstart-with-hiastf-mini)
+3. [Dataset setup](#dataset-setup)
+4. [Training](#training)
+5. [Inference with a pretrained model](#inference-with-a-pretrained-model)
+6. [Prediction visualizations](#prediction-visualizations)
+7. [Evaluation metrics](#evaluation-metrics)
+8. [Development and testing](#development-and-testing)
+9. [Citation](#citation)
+10. [License](#license)
 
 ![ASTF-Net overview](https://github.com/user-attachments/assets/c7c4a6e9-006a-447b-b697-31ed34e42424)
 
@@ -51,7 +52,7 @@ The last command should display the training options. Run the remaining commands
 
 > Already have a checkpoint and its training YAML? Go straight to [inference](#inference-with-a-pretrained-model) with your own target and EGF waveforms.
 
-### Quickstart with HiASTF-mini
+## Quickstart with HiASTF-mini
 
 Run the full example from the repository root.
 
